@@ -1,16 +1,16 @@
 # AgentHarness Studio
 
-Windows x64 chat application with WinUI 3. [Setup and controls](docs/desktop.md).
+AgentHarness Studio is a Windows x64 chat application built with WinUI 3. See [setup and controls](docs/desktop.md) for usage and configuration.
 
+## Build and test
 
-## Build and release
+Use the .NET SDK specified in `global.json`. Configure the GitHub Packages source in `NuGet.Config` with access to the package feed, then run:
 
-Use the .NET SDK in global.json and a full checkout. Open a pull request against main.
-The required verify job builds and tests the solution. Nerdbank.GitVersioning
-calculates the release version from version.json and Git history on main.
+```powershell
+dotnet restore
+dotnet test -c Release --no-restore
+```
 
-Configure [GitHub Packages](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry)
-for the github source in NuGet.Config. Use a classic token with read:packages in your user credential store.
-Run dotnet restore and dotnet test -c Release --no-restore.
+## Package
 
-Run ./scripts/publish-desktop.ps1 to build the portable ZIP. Use scripts/verify-desktop-package.ps1 -Archive PATH to check the ZIP and its SHA-256 sidecar.
+Run `./scripts/publish-desktop.ps1` to build the portable ZIP. Verify the archive and its SHA-256 sidecar with `./scripts/verify-desktop-package.ps1 -Archive <path-to-zip>`.
