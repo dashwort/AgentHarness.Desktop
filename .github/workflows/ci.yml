@@ -1,0 +1,69 @@
+name: CI
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          source-url: https://nuget.pkg.github.com/dashwort/index.json
+        env:
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan source
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'gitleaks.zip'
+          Invoke-WebRequest https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e") { throw 'Checksum mismatch' }
+          Expand-Archive $archive "$env:RUNNER_TEMP/scanner"
+          & "$env:RUNNER_TEMP/scanner/gitleaks.exe" dir . --redact --no-banner
+      - run: dotnet restore
+      - run: dotnet build -c Release --no-restore -m:1
+      - run: dotnet test -c Release --no-build -m:1
+      - run: ./scripts/publish-desktop.ps1
+      - name: Check Studio archive
+        run: |
+          $zip = Get-ChildItem artifacts/desktop/*.zip | Select-Object -First 1
+          ./scripts/verify-desktop-package.ps1 -Archive $zip.FullName
+      - name: Scan release contents
+        shell: pwsh
+        run: |
+          & "$env:RUNNER_TEMP/scanner/gitleaks.exe" dir artifacts --max-archive-depth 3 --redact --no-banner
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: Studio-win-x64
+          path: artifacts/desktop/*.zip*
+          if-no-files-found: error
+
+  interactive-ui:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: [self-hosted, Windows, X64, interactive]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Studio-win-x64
+          path: artifacts/desktop
+      - shell: powershell
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          Expand-Archive (Get-ChildItem artifacts/desktop/*.zip)[0].FullName $folder
+          ./scripts/native-ui-smoke.ps1 -Exe (Join-Path $folder AgentHarness.Desktop.exe) -RestrictedRuntime

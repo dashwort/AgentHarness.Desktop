@@ -1,0 +1,131 @@
+using AgentHarness.Chat.Models;
+
+namespace AgentHarness.Chat.Presentation;
+
+/// <summary>Formats the public events of a single assistant turn.</summary>
+public static class ChatProgress
+{
+    /// <summary>Describes the latest action and running time.</summary>
+    public static string Live(ChatMessage message)
+    {
+        var latest = message.Activities.LastOrDefault();
+
+        string action = Describe(latest);
+
+        if (message.Status is "Awaiting approval" or "Stopping…")
+        {
+            action = message.Status;
+        }
+        else if (latest?.Kind == "model" && message.Text.Length > 0)
+        {
+            action = "Writing response";
+        }
+
+        string label = action + " · " + Duration(message);
+
+        return label;
+    }
+
+    /// <summary>Summarizes the outcome without hiding failure or cancellation.</summary>
+    public static string Finished(ChatMessage message)
+    {
+        string outcome = message.Status switch
+        {
+            null or "Completed" => "Worked",
+            "ModelError" => "Failed",
+            "RepeatedAction" => "Stopped repeated action",
+            _ => message.Status.Split('·')[0].Trim()
+        };
+
+        int count = message.Activities.Count(IsStep);
+
+        string steps = count switch
+        {
+            0 => "",
+            1 => " · 1 step",
+            _ => $" · {count} steps"
+        };
+
+        if (message.ElapsedSeconds == null)
+        {
+            string shortLabel = outcome + steps;
+
+            return shortLabel;
+        }
+
+        string label = outcome + " after " + Duration(message) + steps;
+
+        if (outcome == "Worked")
+        {
+            label = outcome + " for " + Duration(message) + steps;
+        }
+
+        return label;
+    }
+
+    private static string Duration(ChatMessage message)
+    {
+        int seconds = message.ElapsedSeconds ?? 0;
+
+        string duration = $"{seconds}s";
+
+        if (seconds >= 60)
+        {
+            duration = $"{seconds / 60}m {seconds % 60}s";
+        }
+
+        return duration;
+    }
+
+    private static bool IsStep(ChatActivity item)
+    {
+        bool step = item.Kind is "model" or "tool" or "retry";
+
+        return step;
+    }
+
+    /// <summary>Combines the bounded activity log with provider supplied summaries.</summary>
+    public static string Details(ChatMessage message)
+    {
+        var lines = message.Activities.Where(a => a.Kind is not ("started" or "finished")).Select(Describe);
+
+        string details = string.Join("\n", lines);
+
+        if (!string.IsNullOrWhiteSpace(message.OllamaThinking))
+        {
+            details = (details + "\n\n" + message.OllamaThinking).Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(message.Summary))
+        {
+            details = (details + "\n\n" + message.Summary).Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(message.CommandOutput))
+        {
+            details = (details + "\n\n" + message.CommandOutput).Trim();
+        }
+
+        return details;
+    }
+
+    private static string Describe(ChatActivity? activity)
+    {
+        string action = activity?.Kind switch
+        {
+            null or "started" => "Starting",
+            "model" => "Thinking",
+            "tool" => "Running " + activity.Detail,
+            "tool_result" when activity.Detail.Contains(' ') => activity.Detail,
+            "tool_error" when activity.Detail.Contains(' ') => activity.Detail,
+            "tool_result" => "Finished " + activity.Detail,
+            "tool_error" => "Failed to run " + activity.Detail,
+            "model_error" => "Model request failed",
+            "retry" => "Retrying request",
+            "finished" => activity.Detail,
+            _ => (activity.Kind + " " + activity.Detail).Trim()
+        };
+
+        return action;
+    }
+}

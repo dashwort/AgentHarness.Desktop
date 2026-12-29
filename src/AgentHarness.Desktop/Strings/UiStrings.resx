@@ -1,0 +1,297 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Endpoint" xml:space="preserve">
+    <value>Endpoint</value>
+  </data>
+  <data name="ContextWindow" xml:space="preserve">
+    <value>Context window</value>
+  </data>
+  <data name="CommandMinutes" xml:space="preserve">
+    <value>Command timeout (minutes)</value>
+  </data>
+  <data name="RunMinutes" xml:space="preserve">
+    <value>Run timeout (minutes)</value>
+  </data>
+  <data name="RunTokenBudget" xml:space="preserve">
+    <value>Run token budget</value>
+  </data>
+  <data name="RequestModelReasoning" xml:space="preserve">
+    <value>Request model reasoning</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="AllowApprovalPrompts" xml:space="preserve">
+    <value>Allow approval prompts</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="ConversationFileName" xml:space="preserve">
+    <value>AgentHarness conversation</value>
+  </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown</value>
+  </data>
+  <data name="RenameConversation" xml:space="preserve">
+    <value>Rename conversation</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="ModelAndRunSettings" xml:space="preserve">
+    <value>Model and run settings</value>
+  </data>
+  <data name="StudioTitle" xml:space="preserve">
+    <value>AgentHarness Studio</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ApprovalRequired" xml:space="preserve">
+    <value>Approval required</value>
+  </data>
+  <data name="ReviewToolCall" xml:space="preserve">
+    <value>Review this tool call before it runs.</value>
+  </data>
+  <data name="ExactToolArguments" xml:space="preserve">
+    <value>Exact tool arguments</value>
+  </data>
+  <data name="ApproveOnce" xml:space="preserve">
+    <value>Approve once</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>Deny</value>
+  </data>
+  <data name="ContextWindowHeading" xml:space="preserve">
+    <value>CONTEXT WINDOW</value>
+  </data>
+  <data name="NoRequestYet" xml:space="preserve">
+    <value>No request yet</value>
+  </data>
+  <data name="LatestRequestEstimate" xml:space="preserve">
+    <value>Latest request estimate</value>
+  </data>
+  <data name="CurrentRunHeading" xml:space="preserve">
+    <value>CURRENT RUN</value>
+  </data>
+  <data name="ReasoningSummaryHeading" xml:space="preserve">
+    <value>REASONING SUMMARY</value>
+  </data>
+  <data name="NoReasoningSummary" xml:space="preserve">
+    <value>No reasoning summary supplied by the provider.</value>
+  </data>
+  <data name="RecentEventsHeading" xml:space="preserve">
+    <value>RECENT EVENTS</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Requested" xml:space="preserve">
+    <value>Requested</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Reasoning" xml:space="preserve">
+    <value>Reasoning</value>
+  </data>
+  <data name="NoEventsYet" xml:space="preserve">
+    <value>No events yet.</value>
+  </data>
+  <data name="ExecutionTimelineHeading" xml:space="preserve">
+    <value>EXECUTION TIMELINE</value>
+  </data>
+  <data name="ResourceUsageHeading" xml:space="preserve">
+    <value>RESOURCE USAGE</value>
+  </data>
+  <data name="InputTokens" xml:space="preserve">
+    <value>Input tokens</value>
+  </data>
+  <data name="OutputTokens" xml:space="preserve">
+    <value>Output tokens</value>
+  </data>
+  <data name="ModelCalls" xml:space="preserve">
+    <value>Model calls</value>
+  </data>
+  <data name="ToolActions" xml:space="preserve">
+    <value>Tool actions</value>
+  </data>
+  <data name="Retries" xml:space="preserve">
+    <value>Retries</value>
+  </data>
+  <data name="Denials" xml:space="preserve">
+    <value>Denials</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="EstimatedCost" xml:space="preserve">
+    <value>Estimated cost</value>
+  </data>
+  <data name="UsageEstimateNotice" xml:space="preserve">
+    <value>Counts may include runtime estimates when the provider omits usage.</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>You</value>
+  </data>
+  <data name="ReasoningSummary" xml:space="preserve">
+    <value>Reasoning summary</value>
+  </data>
+  <data name="RunActivity" xml:space="preserve">
+    <value>Run activity</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Branch" xml:space="preserve">
+    <value>Branch</value>
+  </data>
+  <data name="Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="SwitchLightOrDarkTheme" xml:space="preserve">
+    <value>Switch light or dark theme</value>
+  </data>
+  <data name="SwitchTheme" xml:space="preserve">
+    <value>Switch theme</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="NewChat" xml:space="preserve">
+    <value>New chat</value>
+  </data>
+  <data name="SearchChats" xml:space="preserve">
+    <value>Search chats</value>
+  </data>
+  <data name="ConversationsHeading" xml:space="preserve">
+    <value>CONVERSATIONS</value>
+  </data>
+  <data name="Conversations" xml:space="preserve">
+    <value>Conversations</value>
+  </data>
+  <data name="ChooseWorkspace" xml:space="preserve">
+    <value>Choose workspace</value>
+  </data>
+  <data name="Workspace" xml:space="preserve">
+    <value>Workspace</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="ToggleConversations" xml:space="preserve">
+    <value>Toggle conversations</value>
+  </data>
+  <data name="ConversationActions" xml:space="preserve">
+    <value>Conversation actions</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="ExportAsMarkdown" xml:space="preserve">
+    <value>Export as Markdown</value>
+  </data>
+  <data name="DeleteConversation" xml:space="preserve">
+    <value>Delete conversation</value>
+  </data>
+  <data name="ToggleInspector" xml:space="preserve">
+    <value>Toggle inspector</value>
+  </data>
+  <data name="JumpToLatest" xml:space="preserve">
+    <value>Jump to latest</value>
+  </data>
+  <data name="AskAgentHarnessToWorkOnSomething" xml:space="preserve">
+    <value>Ask AgentHarness to work on something…</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="AttachTextFile" xml:space="preserve">
+    <value>Attach text file</value>
+  </data>
+  <data name="ModelAndReasoningSettings" xml:space="preserve">
+    <value>Model and reasoning settings</value>
+  </data>
+  <data name="SendMessage" xml:space="preserve">
+    <value>Send message</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="AgentHarnessDesktop" xml:space="preserve">
+    <value>AgentHarness · Desktop</value>
+  </data>
+  <data name="Inspector" xml:space="preserve">
+    <value>Inspector</value>
+  </data>
+  <data name="RunDetailsAndTelemetry" xml:space="preserve">
+    <value>Run details and telemetry</value>
+  </data>
+  <data name="Overview" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Events" xml:space="preserve">
+    <value>Events</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+    <value>Usage</value>
+  </data>
+  <data name="DeleteConversationTitle" xml:space="preserve">
+    <value>Delete conversation?</value>
+  </data>
+  <data name="DeleteConversationNotice" xml:space="preserve">
+    <value>This removes the saved conversation. Runtime session logs are kept separately.</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="ReviewWorkspaceTitle" xml:space="preserve">
+    <value>Review workspace first</value>
+  </data>
+  <data name="ReviewWorkspaceNotice" xml:space="preserve">
+    <value>This run may have changed files. Inspect the workspace before starting a new attempt.</value>
+  </data>
+  <data name="Reviewed" xml:space="preserve">
+    <value>I reviewed it</value>
+  </data>
+  <data name="WelcomeTitle" xml:space="preserve">
+    <value>How can AgentHarness help?</value>
+  </data>
+  <data name="WelcomeNotice" xml:space="preserve">
+    <value>Choose a workspace and model, then describe the task.</value>
+  </data>
+</root>
