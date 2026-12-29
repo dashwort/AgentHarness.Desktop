@@ -1,10 +1,8 @@
-using AgentHarness.Adapters.CodeExecution;
 using AgentHarness.Adapters.Security;
 using AgentHarness.Adapters.SkillCatalog;
 using AgentHarness.Adapters.Tools;
-using AgentHarness.Chat.Models;
-using AgentHarness.Chat.Persistence;
-using AgentHarness.Core.Domain;
+using AgentHarness.StudioAdapters.Persistence;
+using AgentHarness.Domain;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;
@@ -26,7 +24,7 @@ public class ProjectWorkspaceTests
 
         Assert.Throws<DirectoryNotFoundException>(() => store.Add(Path.Combine(root.FullName, "missing")));
 
-        store.Update(project with
+        store.Update(project, project with
         {
             Access = Profile.Project,
             ReviewFiles = true,

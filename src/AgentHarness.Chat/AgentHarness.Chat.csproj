@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="AgentHarness.Core" Version="[$(HarnessVersion)]" />
-    <PackageReference Include="AgentHarness.Adapters" Version="[$(HarnessVersion)]" />
+    <PackageReference Include="AgentHarness.Domain" Version="[$(HarnessVersion)]" />
+    <InternalsVisibleTo Include="AgentHarness.Workspace" />
+    <InternalsVisibleTo Include="AgentHarness.Desktop" />
+    <InternalsVisibleTo Include="AgentHarness.Tests" />
   </ItemGroup>
 </Project>

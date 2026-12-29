@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml;
 namespace AgentHarness.Desktop;
 
 /// <summary>Starts the desktop application.</summary>
-public partial class App : Application
+public partial class App : Microsoft.UI.Xaml.Application
 {
     private Window? _window;
 

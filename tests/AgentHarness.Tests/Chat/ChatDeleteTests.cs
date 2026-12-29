@@ -1,5 +1,5 @@
 using AgentHarness.Chat.Models;
-using AgentHarness.Chat.Persistence;
+using AgentHarness.StudioAdapters.Persistence;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;

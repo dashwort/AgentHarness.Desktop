@@ -1,5 +1,6 @@
-using AgentHarness.Core.Application;
-using AgentHarness.Core.Domain;
+using AgentHarness.Protocol;
+using AgentHarness.Application;
+using AgentHarness.Domain;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;
@@ -16,7 +17,7 @@ public class ChatContextTests
 
         var state = new State(request, "read only", "recorded", [], [], new());
 
-        var context = new ContextManager().Build(state, [], 32768);
+        var context = new ContextManager(new JsonModelProtocol()).Build(state, [], 32768);
 
         Assert.Equal(new[] { "First question", "First answer", "Second question" },
             context.Input.Messages.Skip(1).Select(message => message.Text));
@@ -34,7 +35,7 @@ public class ChatContextTests
 
         var state = new State(request, "read only", "recorded", [.. history], [], new());
 
-        var context = new ContextManager().Build(state, [], 32768);
+        var context = new ContextManager(new JsonModelProtocol()).Build(state, [], 32768);
 
         Assert.Equal(new[] { "Earlier", "Answer", "Next", "call", "result" },
             context.Input.Messages.Skip(1).Take(5).Select(message => message.Text));

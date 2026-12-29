@@ -1,5 +1,5 @@
-using AgentHarness.Chat.Attachments;
-using AgentHarness.Chat.Persistence;
+using AgentHarness.StudioAdapters.Attachments;
+using AgentHarness.StudioAdapters.Persistence;
 using AgentHarness.Chat.ConversationState;
 using Xunit;
 
@@ -95,7 +95,7 @@ public class ChatUiStateTests
 
             await File.WriteAllTextAsync(file, new string('<', 60000));
 
-            string snapshot = await ChatAttachmentReader.ReadAsync([file]);
+            string snapshot = await new ChatAttachmentReader().ReadAsync([file]);
 
             var store = new ChatUiStateStore(directory.FullName);
 

@@ -1,6 +1,7 @@
+using AgentHarness.Protocol;
 using AgentHarness.Tests.Models;
 using AgentHarness.Adapters.Models;
-using AgentHarness.Core.Application;
+using AgentHarness.Application;
 using AgentHarness.Tests.Runtime;
 using Xunit;
 
@@ -17,12 +18,12 @@ public class ChatTelemetryTests
 
         var model = RecordedResponses.From([new(""), new(""), new("")]);
 
-        var runner = new AgentRunner(model, tools, tools, new RunnerPolicy(), new RunnerStore(),
-            new ContextManager(), observer);
+        var runner = new AgentRunner(model, tools, new RunnerStore(),
+            new JsonModelProtocol(), new ContextManager(new JsonModelProtocol()), observer);
 
         var result = await runner.RunAsync(new("empty", "Question"));
 
-        Assert.Equal(AgentHarness.Core.Domain.Reason.ModelError, result.Stop);
+        Assert.Equal(AgentHarness.Domain.Reason.ModelError, result.Stop);
 
         Assert.Contains(observer.Events, item => item.Kind == "model_error" &&
             item.Detail == "The model returned no text or tool call. Retry or choose another model.");
@@ -48,8 +49,8 @@ public class ChatTelemetryTests
 
         var model = new OpenAiResponsesModel(client, new("recorded"), new Uri("https://api.openai.com/v1"));
 
-        var runner = new AgentRunner(model, tools, tools, new RunnerPolicy(), new RunnerStore(),
-            new ContextManager(), observer);
+        var runner = new AgentRunner(model, tools, new RunnerStore(),
+            new JsonModelProtocol(), new ContextManager(new JsonModelProtocol()), observer);
 
         await runner.RunAsync(new("chat", "Question"));
 
@@ -65,8 +66,8 @@ public class ChatTelemetryTests
 
         var model = RecordedResponses.From([new("Answer", InputTokens: 12, OutputTokens: 3)]);
 
-        var runner = new AgentRunner(model, tools, tools, new RunnerPolicy(), new RunnerStore(),
-            new ContextManager(), observer);
+        var runner = new AgentRunner(model, tools, new RunnerStore(),
+            new JsonModelProtocol(), new ContextManager(new JsonModelProtocol()), observer);
 
         await runner.RunAsync(new("chat", "Question"));
 

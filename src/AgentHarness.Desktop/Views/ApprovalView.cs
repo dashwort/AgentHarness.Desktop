@@ -1,6 +1,5 @@
-using AgentHarness.Adapters.CodeExecution;
 using AgentHarness.Chat.Approval;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 using AgentHarness.Desktop.Controls;
 using AgentHarness.Desktop.Presentation;
 using Microsoft.UI.Xaml.Controls;
@@ -74,29 +73,20 @@ internal static class ApprovalView
 
     private static void AddPreview(Panel panel, PendingApproval pending)
     {
-        if (!pending.Call.Valid())
-        {
-            return;
-        }
-
-        if (pending.Call.Name == BuiltinToolNames.RunCommand)
+        if (pending.Command != null)
         {
             panel.Children.Add(new ScrollViewer
             {
                 MaxHeight = 300,
-                Content = Ui.Text(HostCommand.Preview(pending.Call), 14)
+                Content = Ui.Text(pending.Command, 14)
             });
 
             return;
         }
 
-        string? path = pending.Call.Get("path");
-
-        string? content = pending.Call.Get("content") ?? pending.Call.Get("new");
-
-        if (path != null && content != null)
+        if (pending.Diff != null)
         {
-            panel.Children.Add(MessageCard.DiffView(new(path, pending.Call.Get("old") ?? "", content)));
+            panel.Children.Add(MessageCard.DiffView(pending.Diff));
         }
     }
 

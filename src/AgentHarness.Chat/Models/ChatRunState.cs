@@ -1,5 +1,5 @@
 using System.Text;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 using AgentHarness.Chat.Presentation;
 
 namespace AgentHarness.Chat.Models;
@@ -141,9 +141,14 @@ public sealed class ChatRunState
     }
 
     /// <summary>Builds the reply from the final result and verified activity for this turn.</summary>
-    public string FinishText(string status, string answer)
+    public string FinishText(string status, State? state)
     {
-        string result = ChatOutcome.Finish(status, answer, _activities);
+        string result = ChatOutcome.Finish(status, state?.Answer ?? "", _activities);
+
+        if (state != null)
+        {
+            result = ChatOutcome.WithChecks(state, result);
+        }
 
         return result;
     }

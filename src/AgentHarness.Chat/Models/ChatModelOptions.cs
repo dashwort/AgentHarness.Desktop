@@ -1,5 +1,4 @@
-using AgentHarness.Adapters.Security;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 
 namespace AgentHarness.Chat.Models;
 
@@ -13,15 +12,7 @@ public record ChatModelOptions(string Provider = "ollama", string Model = "",
     /// <summary>Maximum minutes for one Studio run.</summary>
     public int RunMinutes { get; init; } = 60;
 
-    /// <summary>Reads the old file review preference during migration.</summary>
-    [System.Text.Json.Serialization.JsonPropertyName("Interactive")]
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    public bool LegacyInteractive
-    {
-        get; init;
-    }
-
-    /// <summary>Gets the explicit choice for the current model or null for legacy settings.</summary>
+    /// <summary>Gets the explicit choice for the current model or null for the default.</summary>
     public string? Effort
     {
         get; init;
@@ -37,11 +28,9 @@ public record ChatModelOptions(string Provider = "ollama", string Model = "",
     public bool PlanVisible { get; init; } = true;
 
     /// <summary>Gets the effort supported by the selected endpoint and model.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
     public string SelectedEffort => ReasoningLevels.Select(this);
 
     /// <summary>Gets the project access mode for this run.</summary>
-    [System.Text.Json.Serialization.JsonConverter(typeof(LegacyProfileConverter))]
     public Profile Access
     {
         get; init;
@@ -82,7 +71,6 @@ public record ChatModelOptions(string Provider = "ollama", string Model = "",
     }
 
     /// <summary>Gets whether the default OpenAI key may be sent to this endpoint.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
     public bool CanUseOpenAiKey
     {
         get

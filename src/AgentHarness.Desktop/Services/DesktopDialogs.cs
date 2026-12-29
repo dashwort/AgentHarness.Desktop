@@ -1,18 +1,26 @@
-using AgentHarness.Adapters.Models.Providers;
+using AgentHarness.Workspace.Services;
+using AgentHarness.Workspace.ViewModels;
+using AgentHarness.Desktop.Views;
 using AgentHarness.Chat.Models;
 using AgentHarness.Chat.Presentation;
 using AgentHarness.Desktop.Controls;
 using AgentHarness.Desktop.Presentation;
-using AgentHarness.Desktop.WorkspaceState;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
 using Windows.Storage.Pickers;
 
 namespace AgentHarness.Desktop.Services;
 
-internal sealed class DesktopDialogs(MainWindow window)
+internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings settings) : IWorkspaceDialogs
 {
-    internal async Task<string?> ProjectFolderAsync()
+    public string Text(string key)
+    {
+        var text = DesktopText.Get(key);
+
+        return text;
+    }
+
+    public async Task<string?> ProjectFolderAsync()
     {
         string? folder = await FolderAsync();
 
@@ -41,7 +49,7 @@ internal sealed class DesktopDialogs(MainWindow window)
         return selected;
     }
 
-    internal async Task<string?> FolderAsync()
+    public async Task<string?> FolderAsync()
     {
         var picker = new FolderPicker();
 
@@ -56,7 +64,7 @@ internal sealed class DesktopDialogs(MainWindow window)
         return path;
     }
 
-    internal async Task<string[]> FilesAsync()
+    public async Task<string[]> FilesAsync()
     {
         var picker = new FileOpenPicker();
 
@@ -71,7 +79,7 @@ internal sealed class DesktopDialogs(MainWindow window)
         return paths;
     }
 
-    internal async Task ExportAsync(ChatConversation chat)
+    public async Task ExportAsync(ChatConversation chat)
     {
         var picker = new FileSavePicker { SuggestedFileName = DesktopText.Get("ConversationFileName") };
 
@@ -87,7 +95,7 @@ internal sealed class DesktopDialogs(MainWindow window)
         }
     }
 
-    internal async Task<string?> RenameAsync(string title)
+    public async Task<string?> RenameAsync(string title)
     {
         var input = new TextBox { Text = title, MaxLength = 100 };
 
@@ -105,7 +113,7 @@ internal sealed class DesktopDialogs(MainWindow window)
         return null;
     }
 
-    internal async Task<bool> ConfirmAsync(string title, string text, string action)
+    public async Task<bool> ConfirmAsync(string title, string text, string action)
     {
         var dialog = Create(title, Ui.Text(text), action);
 
@@ -116,9 +124,11 @@ internal sealed class DesktopDialogs(MainWindow window)
         return confirmed;
     }
 
-    internal async Task<ModelSettings?> SettingsAsync(ChatModelOptions options, ProviderSettings settings, bool manage)
+    public async Task<SettingsSelection?> SettingsAsync(ChatModelOptions options, bool manage)
     {
-        var form = new ModelSettings(options, settings, manage);
+        var model = new SettingsViewModel(options, settings, manage);
+
+        var form = new SettingsView(model);
 
         var scroll = new ScrollViewer
         {
@@ -137,13 +147,15 @@ internal sealed class DesktopDialogs(MainWindow window)
 
         if (result == ContentDialogResult.Primary)
         {
-            return form;
+            var choice = new SettingsSelection(model.Value, model.ChangesAccount, model.Persist);
+
+            return choice;
         }
 
         return null;
     }
 
-    internal async Task ErrorAsync(string message)
+    public async Task ErrorAsync(string message)
     {
         var dialog = new ContentDialog
         {

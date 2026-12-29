@@ -22,7 +22,8 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
     <ProjectReference Include="../AgentHarness.Chat/AgentHarness.Chat.csproj" />
-    <PackageReference Include="AgentHarness.Adapters" Version="[$(HarnessVersion)]" />
+    <ProjectReference Include="../AgentHarness.Workspace/AgentHarness.Workspace.csproj" />
+    <ProjectReference Include="../AgentHarness.StudioAdapters/AgentHarness.StudioAdapters.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(IncludeTestTranslations)' != 'true'">
     <EmbeddedResource Remove="Strings/UiStrings.fr.resx" />

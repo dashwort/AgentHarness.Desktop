@@ -1,8 +1,6 @@
-using AgentHarness.Adapters.Security;
-using AgentHarness.Chat.Hosting;
 using AgentHarness.Chat.Models;
 using AgentHarness.Chat.Presentation;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;
@@ -42,13 +40,30 @@ public class LaunchTests
             Display = "Blocked python calculator.py: managed commands only"
         });
 
-        var text = run.FinishText("RepeatedAction", "");
+        var text = run.FinishText("RepeatedAction", null);
 
         Assert.Contains("Saved calculator.py", text);
 
         Assert.Contains("Blocked python calculator.py", text);
 
         Assert.DoesNotContain("search_tools", text);
+    }
+
+    [Fact]
+    public void CompletedJsonExampleIsOrdinaryChatContent()
+    {
+        const string example = """{"name":"read_file","arguments":{"path":"example"}}""";
+
+        var prior = new ChatMessage(ChatRole.Assistant, example)
+        {
+            Status = "Completed"
+        };
+
+        Assert.Equal(example, ChatOutcome.ForHistory(prior));
+
+        var state = new State(new("example", "Show tool syntax"), "read", "model", [], [], new(), Answer: example);
+
+        Assert.Equal(example, new ChatRunState().FinishText("Completed", state));
     }
 
     [Fact]
@@ -65,7 +80,9 @@ public class LaunchTests
 
         Assert.Contains("Finished run_command", ChatOutcome.ForHistory(prior));
 
-        Assert.Equal(answer, new ChatRunState().FinishText("Completed", answer));
+        var state = new State(new("test", "start"), "read", "model", [], [], new(), Answer: answer);
+
+        Assert.Equal(answer, new ChatRunState().FinishText("Completed", state));
     }
 }
 

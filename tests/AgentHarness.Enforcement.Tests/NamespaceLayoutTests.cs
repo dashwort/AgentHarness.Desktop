@@ -11,6 +11,8 @@ public sealed class NamespaceLayoutTests
     [
         "src/AgentHarness.Chat",
         "src/AgentHarness.Desktop",
+        "src/AgentHarness.Workspace",
+        "src/AgentHarness.StudioAdapters",
         "tests/AgentHarness.Enforcement.Tests",
         "tests/AgentHarness.Tests"
     ];

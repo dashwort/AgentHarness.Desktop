@@ -107,7 +107,7 @@ internal static class Ui
     {
         var button = Button(label, action);
 
-        button.Style = (Style)Application.Current.Resources["IconButtonStyle"];
+        button.Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["IconButtonStyle"];
 
         button.FontSize = 12;
 
@@ -118,7 +118,7 @@ internal static class Ui
     {
         var button = Button(label, action);
 
-        button.Style = (Style)Application.Current.Resources["PrimaryButtonStyle"];
+        button.Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["PrimaryButtonStyle"];
 
         return button;
     }

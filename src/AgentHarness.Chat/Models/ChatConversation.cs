@@ -8,7 +8,7 @@ public record ChatConversation(string Id, string Title, string Workspace, string
     {
         get;
         init;
-    } = 1;
+    }
 
     /// <summary>Gets the model configuration for this conversation.</summary>
     public ChatModelOptions Options { get; init; } = new();
@@ -49,7 +49,8 @@ public record ChatConversation(string Id, string Title, string Workspace, string
 
         var recovered = message with
         {
-            Status = "Interrupted · inspect workspace before retrying"
+            Status = ChatMessage.Interrupted,
+            RequiresWorkspaceReview = true
         };
 
         return recovered;
@@ -58,7 +59,10 @@ public record ChatConversation(string Id, string Title, string Workspace, string
     /// <summary>Creates an empty conversation.</summary>
     public static ChatConversation Create(string title, string workspace, string model)
     {
-        var conversation = new ChatConversation(Guid.NewGuid().ToString("N"), title, workspace, model, []);
+        var conversation = new ChatConversation(Guid.NewGuid().ToString("N"), title, workspace, model, [])
+        {
+            SchemaVersion = 1
+        };
 
         return conversation;
     }

@@ -1,10 +1,10 @@
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 using System.Net;
 using System.Text.Json;
 
 namespace AgentHarness.Tests.Chat;
 
-internal sealed class TurnHandler(bool write) : HttpMessageHandler
+internal sealed class TurnHandler(bool write, bool direct = false) : HttpMessageHandler
 {
     private int _step;
 
@@ -17,6 +17,11 @@ internal sealed class TurnHandler(bool write) : HttpMessageHandler
         };
 
         int step = _step++;
+
+        if (direct)
+        {
+            step = -1;
+        }
 
         if (step == 0)
         {

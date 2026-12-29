@@ -1,12 +1,17 @@
 <Project>
   <PropertyGroup>
-    <AllowedHarnessReferences Condition="'$(MSBuildProjectName)' == 'AgentHarness.Chat'">|AgentHarness.Core|AgentHarness.Adapters|</AllowedHarnessReferences>
+    <AllowedHarnessReferences Condition="'$(MSBuildProjectName)' == 'AgentHarness.Chat'">|AgentHarness.Domain|</AllowedHarnessReferences>
+    <AllowedHarnessReferences Condition="'$(MSBuildProjectName)' == 'AgentHarness.Workspace'">|AgentHarness.Chat|AgentHarness.Ports|</AllowedHarnessReferences>
+    <AllowedHarnessReferences Condition="'$(MSBuildProjectName)' == 'AgentHarness.Desktop'">|AgentHarness.Chat|AgentHarness.Workspace|AgentHarness.StudioAdapters|</AllowedHarnessReferences>
+    <AllowedHarnessReferences Condition="'$(MSBuildProjectName)' == 'AgentHarness.StudioAdapters'">|AgentHarness.Workspace|AgentHarness.Adapters|AgentHarness.Composition|</AllowedHarnessReferences>
   </PropertyGroup>
-  <Target Name="CheckHarnessReferences" BeforeTargets="ResolveProjectReferences"
+  <Target Name="CheckHarnessReferences" BeforeTargets="IncludeTransitiveProjectReferences;ResolveProjectReferences"
           Condition="'$(AllowedHarnessReferences)' != ''">
     <ItemGroup>
       <ForbiddenHarnessReference Include="@(ProjectReference)"
         Condition="'%(ProjectReference.OutputItemType)' != 'Analyzer' and !$([System.String]::Copy('$(AllowedHarnessReferences)').Contains('|%(ProjectReference.Filename)|'))" />
+      <ForbiddenHarnessReference Include="@(PackageReference)"
+        Condition="$([System.String]::Copy('%(PackageReference.Identity)').ToUpperInvariant().StartsWith('AGENTHARNESS.')) and !$([System.String]::Copy('$(AllowedHarnessReferences)').ToUpperInvariant().Contains($([System.String]::Copy('|%(PackageReference.Identity)|').ToUpperInvariant())))" />
     </ItemGroup>
     <Error Condition="'@(ForbiddenHarnessReference)' != ''"
            Text="$(MSBuildProjectName) cannot reference @(ForbiddenHarnessReference). Use a Core port or wire dependencies at the application boundary." />

@@ -9,10 +9,9 @@ using Microsoft.UI.Xaml;
 
 namespace AgentHarness.Desktop.Controls;
 
-internal static partial class MarkdownView
+internal static class MarkdownView
 {
-    [GeneratedRegex(@"(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?://[^\s)]+\))")]
-    private static partial Regex InlinePattern();
+    private static readonly Regex InlinePattern = new(@"(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?://[^\s)]+\))", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
     internal static void Render(Panel target, string text)
     {
@@ -136,7 +135,7 @@ internal static partial class MarkdownView
 
         int offset = 0;
 
-        foreach (Match match in InlinePattern().Matches(text))
+        foreach (Match match in InlinePattern.Matches(text))
         {
             paragraph.Inlines.Add(new Run { Text = text[offset..match.Index] });
 

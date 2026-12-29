@@ -1,8 +1,9 @@
+using AgentHarness.Protocol;
 using AgentHarness.Adapters.Models;
 using AgentHarness.Chat.Models;
 using AgentHarness.Chat.Presentation;
-using AgentHarness.Core.Application;
-using AgentHarness.Core.Domain;
+using AgentHarness.Application;
+using AgentHarness.Domain;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;
@@ -25,7 +26,7 @@ public class ChatTransportTests
 
         var state = new State(request, "", "", [], [], new());
 
-        var input = new ContextManager().Build(state, [], 32768).Input;
+        var input = new ContextManager(new JsonModelProtocol()).Build(state, [], 32768).Input;
 
         await foreach (var _ in model.StreamAsync(input, default))
         {
