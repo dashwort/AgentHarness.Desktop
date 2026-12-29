@@ -5,7 +5,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <ProjectReference Include="../../src/AgentHarness.Chat/AgentHarness.Chat.csproj" />
-    <PackageReference Include="AgentHarness.Core" Version="[$(HarnessVersion)]" />
+    <PackageReference Include="AgentHarness.Domain" Version="[$(HarnessVersion)]" />
+    <PackageReference Include="AgentHarness.Ports" Version="[$(HarnessVersion)]" />
+    <PackageReference Include="AgentHarness.Composition" Version="[$(HarnessVersion)]" />
     <PackageReference Include="AgentHarness.Adapters" Version="[$(HarnessVersion)]" />
   </ItemGroup>
 </Project>

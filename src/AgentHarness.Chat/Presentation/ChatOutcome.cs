@@ -1,12 +1,43 @@
 using AgentHarness.Chat.Models;
-using AgentHarness.Core.Application;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 
 namespace AgentHarness.Chat.Presentation;
 
 /// <summary>Separates verified runtime outcomes from assistant assertions.</summary>
 public static class ChatOutcome
 {
+    /// <summary>Distinguishes direct replies from work requiring evidence.</summary>
+    public static string Status(State result)
+    {
+        if (result.Stop == Reason.Completed && result.Outcome is { } outcome && outcome != TaskOutcome.Answered)
+        {
+            var label = outcome.ToString();
+
+            return label;
+        }
+
+        var status = result.Stop?.ToString() ?? "Stopped";
+
+        return status;
+    }
+
+    /// <summary>Shows which requested commands still lack successful evidence.</summary>
+    internal static string WithChecks(State result, string text)
+    {
+        var missing = CompletionEvaluator.Outstanding(result).Select(item => item.Command).ToArray();
+
+        if (missing.Length == 0)
+        {
+            return text;
+        }
+
+        var commands = string.Join("\n", missing.Select(command => "- " + command));
+
+        var answer = text + "\n\nChecks without successful evidence\n" + commands;
+
+        return answer;
+    }
+
     /// <summary>Keep the stop reason when the interrupted command may have side effects.</summary>
     public static string PendingStatus(Reason? stop)
     {
@@ -25,7 +56,7 @@ public static class ChatOutcome
     /// <summary>Returns a prior reply with evidence for execution claims.</summary>
     public static string ForHistory(ChatMessage message)
     {
-        if (Wire.ParseCall(message.Text) != null)
+        if (message.Status is "Running" or ChatMessage.Interrupted)
         {
             return "Previous turn stopped without an answer. Ignore the unfinished tool request.";
         }
@@ -45,9 +76,11 @@ public static class ChatOutcome
 
     internal static string Finish(string status, string answer, IReadOnlyList<ChatActivity> events)
     {
-        bool final = status is "Completed" or "PlanBlocked";
+        bool assessed = Enum.TryParse<TaskOutcome>(status, out _);
 
-        if (final && Wire.ParseCall(answer) == null)
+        bool final = assessed || status is "Completed" or "PlanBlocked";
+
+        if (final)
         {
             return answer;
         }

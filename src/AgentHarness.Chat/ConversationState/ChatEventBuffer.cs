@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 
 namespace AgentHarness.Chat.ConversationState;
 

@@ -2,7 +2,6 @@ using AgentHarness.Chat.Models;
 using AgentHarness.Chat.Presentation;
 using AgentHarness.Desktop.Presentation;
 using AgentHarness.Desktop.Services;
-using AgentHarness.Desktop.Views;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;

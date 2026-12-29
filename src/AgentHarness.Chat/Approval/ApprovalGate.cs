@@ -1,4 +1,5 @@
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
+using AgentHarness.Chat.Presentation;
 
 namespace AgentHarness.Chat.Approval;
 
@@ -38,11 +39,16 @@ public sealed class ApprovalGate
     public bool HasView => _view != null;
 
     /// <summary>Waits for a decision and denies when no view is available or cancellation occurs.</summary>
-    public async ValueTask<bool> ConfirmAsync(Call call, CancellationToken token)
+    public async ValueTask<bool> ConfirmAsync(Call call, CancellationToken token, string? command = null, ChatDiff? diff = null)
     {
+        if (call.Name == BuiltinToolNames.RunCommand && string.IsNullOrWhiteSpace(command))
+        {
+            return false;
+        }
+
         Action<PendingApproval>? handler;
 
-        var pending = new PendingApproval(call);
+        var pending = new PendingApproval(call, command, diff);
 
         lock (_open)
         {

@@ -1,9 +1,9 @@
-using AgentHarness.Adapters.Security;
-using AgentHarness.Desktop.Controllers;
+using AgentHarness.Desktop.Views;
+using AgentHarness.Workspace.WorkspaceState;
+using AgentHarness.Domain;
 using AgentHarness.Desktop.Controls;
 using AgentHarness.Desktop.Services;
 using AgentHarness.Desktop.WorkspaceState;
-using AgentHarness.Chat.Models;
 using Microsoft.UI.Input;
 using Microsoft.UI.System;
 using Microsoft.UI.Xaml.Controls;
@@ -18,7 +18,7 @@ namespace AgentHarness.Desktop;
 /// <summary>Hosts the native chat workspace.</summary>
 public sealed partial class MainWindow : Window
 {
-    private readonly WorkspaceController? _workspace;
+    private readonly WorkspaceComposition? _workspace;
     private readonly PaneLayout? _panes;
 
     /// <summary>Initializes the chat window.</summary>
@@ -62,38 +62,38 @@ public sealed partial class MainWindow : Window
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.NewAsync());
+        Run(() => _workspace!.Navigation.NewAsync());
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
-        _workspace?.Filter();
+        _workspace?.Navigation.Filter();
     }
 
     private void ChatList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_workspace != null && ChatList.SelectedItem is ProjectNavItem)
+        if (_workspace != null && ChatList.SelectedItem is ProjectNavItem item)
         {
-            Run(() => _workspace.SelectAsync(ChatList.SelectedItem));
+            Run(() => _workspace.Navigation.SelectAsync(item));
         }
     }
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.NewProjectAsync());
+        Run(() => _workspace!.Navigation.NewProjectAsync());
     }
 
     private void NavDelete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: ProjectNavItem item })
         {
-            Run(() => _workspace!.DeleteNavigationAsync(item));
+            Run(() => _workspace!.Conversations.DeleteNavigationAsync(item));
         }
     }
 
     private void UndoDelete_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.UndoDeleteAsync());
+        Run(() => _workspace!.Conversations.UndoDeleteAsync());
     }
 
     private void Permissions_Click(object sender, RoutedEventArgs e)
@@ -111,11 +111,11 @@ public sealed partial class MainWindow : Window
         {
             string prefix = "";
 
-            bool selected = _workspace!.CurrentProject?.Access == mode;
+            bool selected = _workspace!.State.CurrentProject?.Access == mode;
 
             if (mode == Profile.Project)
             {
-                selected &= _workspace.CurrentProject?.CommandsEnabled == true;
+                selected &= _workspace.State.CurrentProject?.CommandsEnabled == true;
             }
 
             if (selected)
@@ -125,81 +125,99 @@ public sealed partial class MainWindow : Window
 
             var item = new MenuFlyoutItem { Text = prefix + label };
 
-            item.Click += (_, _) => Run(() => _workspace.SetAccessAsync(mode));
+            item.Click += (_, _) => Run(() => _workspace.Projects.SetAccessAsync(mode));
 
             menu.Items.Add(item);
         }
 
         var workspace = _workspace;
 
-        if (workspace?.CurrentProject is { Access: Profile.Project } project)
+        if (workspace?.State.CurrentProject is { Access: Profile.Project } project)
         {
             var noCommands = new MenuFlyoutItem { Text = "Project · disable host commands" };
 
-            noCommands.Click += (_, _) => Run(() => workspace.SetAccessAsync(Profile.Project, false));
+            noCommands.Click += (_, _) => Run(() => workspace.Projects.SetAccessAsync(Profile.Project, false));
 
             menu.Items.Add(noCommands);
 
-            var review = new ToggleMenuFlyoutItem
-            {
-                Text = "Review file changes",
-                IsChecked = project.ReviewFiles
-            };
-
-            review.Click += (_, _) => workspace.SetReviewFiles(review.IsChecked);
-
-            menu.Items.Add(review);
+            AddReviewToggle(menu, project.ReviewFiles);
         }
 
         menu.ShowAt(PermissionButton);
     }
 
+    private void AddReviewToggle(MenuFlyout menu, bool enabled)
+    {
+        var review = new ToggleMenuFlyoutItem
+        {
+            Text = "Review file changes",
+            IsChecked = enabled
+        };
+
+        review.Click += (_, _) => Run(() =>
+        {
+            _workspace!.Projects.SetReviewFiles(review.IsChecked);
+
+            return Task.CompletedTask;
+        });
+
+        menu.Items.Add(review);
+    }
+
     private void Tools_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new ToolPicker(_workspace!);
+        Run(async () =>
+        {
+            var model = await _workspace!.Projects.OpenToolPickerAsync();
 
-        picker.Show(ToolsButton);
+            if (model != null)
+            {
+                var picker = new ToolPicker(model, _workspace.State.Report);
+
+                picker.Show(ToolsButton);
+            }
+        });
     }
 
     private void Send_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.SendOrStopAsync());
+        Run(() => _workspace!.Messages.SendOrStopAsync());
     }
 
     private void JumpLatest_Click(object sender, RoutedEventArgs e)
     {
-        _workspace?.JumpToLatest();
+        _workspace?.Transcript.JumpToLatest();
     }
 
     private void Transcript_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        _workspace?.UpdateScrollIndicator();
+        _workspace?.Transcript.UpdateScrollIndicator();
     }
 
     private void Attach_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.AttachAsync());
+        Run(() => _workspace!.Drafts.AttachAsync());
     }
 
     private void Model_Click(object sender, RoutedEventArgs e)
     {
-        var options = _workspace?.SelectedOptions;
+        var options = _workspace?.State.SelectedOptions;
 
         if (options == null || options.Model.Length == 0)
         {
-            Run(() => _workspace!.SettingsAsync(false));
+            Run(() => _workspace!.Connections.SettingsAsync(false));
 
             return;
         }
 
         var flyout = new Flyout();
 
-        var settings = new ReasoningMenu(options, _workspace!.IsRunning, () =>
+        var settings = new ReasoningMenu(options, _workspace!.State.IsRunning, () =>
         {
             flyout.Hide();
 
-            Run(() => _workspace.SettingsAsync(false));
-        }, (effort, progress) => Run(() => _workspace.UpdateReasoningAsync(effort, progress)));
+            Run(() => _workspace.Connections.SettingsAsync(false));
+        }, (effort, progress) => Run(() => _workspace.Connections.UpdateReasoningAsync(effort, progress)));
 
         flyout.Content = settings;
 
@@ -208,32 +226,32 @@ public sealed partial class MainWindow : Window
 
     private void Connection_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.SettingsAsync(ConnectionAction.Content as string == "Open Settings"));
+        Run(() => _workspace!.Connections.SettingsAsync(ConnectionAction.Content as string == "Open Settings"));
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.SettingsAsync());
+        Run(() => _workspace!.Connections.SettingsAsync());
     }
 
     private void Workspace_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.FolderAsync());
+        Run(() => _workspace!.Conversations.FolderAsync());
     }
 
     private void Rename_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.RenameAsync());
+        Run(() => _workspace!.Conversations.RenameAsync());
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.ExportAsync());
+        Run(() => _workspace!.Conversations.ExportAsync());
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.DeleteAsync());
+        Run(() => _workspace!.Conversations.DeleteAsync());
     }
 
     private void Theme_Click(object sender, RoutedEventArgs e)
@@ -249,14 +267,14 @@ public sealed partial class MainWindow : Window
 
         Inspector.RefreshTheme();
 
-        _workspace?.Render();
+        _workspace?.State.Refresh();
     }
 
     private void RefreshContrast()
     {
         Inspector.RefreshTheme();
 
-        _workspace?.Render();
+        _workspace?.State.Refresh();
     }
 
     private void NavToggle_Click(object sender, RoutedEventArgs e)
@@ -271,7 +289,7 @@ public sealed partial class MainWindow : Window
 
     private void PlanToggle_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.SetPlanVisibleAsync(PlanToggle.IsChecked == true));
+        Run(() => _workspace!.Connections.SetPlanVisibleAsync(PlanToggle.IsChecked == true));
     }
 
     private void Root_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -290,7 +308,7 @@ public sealed partial class MainWindow : Window
         {
             e.Handled = true;
 
-            Run(() => _workspace!.NewAsync());
+            Run(() => _workspace!.Navigation.NewAsync());
         }
         else if (e.Key == VirtualKey.K)
         {
@@ -311,12 +329,17 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
 
-        Run(() => _workspace!.SendOrStopAsync(false));
+        Run(() => _workspace!.Messages.SendOrStopAsync(false));
     }
 
     private void Composer_TextChanged(object sender, TextChangedEventArgs e)
     {
-        _workspace?.MarkUiChanged();
+        if (_workspace != null)
+        {
+            _workspace.State.Composer = Composer.Text;
+
+            _workspace.Drafts.MarkUiChanged();
+        }
     }
 
     private static bool IsDown(VirtualKey key)

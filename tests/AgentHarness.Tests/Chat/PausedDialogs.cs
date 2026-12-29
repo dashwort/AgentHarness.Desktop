@@ -1,0 +1,48 @@
+using AgentHarness.Chat.Models;
+using AgentHarness.Workspace.Services;
+
+namespace AgentHarness.Tests.Chat;
+
+internal sealed class PausedDialogs : IWorkspaceDialogs
+{
+    internal TaskCompletionSource<bool> Decision { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task<bool> ConfirmAsync(string title, string text, string action) => Decision.Task;
+
+    public string Text(string key) => key;
+
+    public Task<string?> ProjectFolderAsync()
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task<string?> FolderAsync()
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task<string[]> FilesAsync()
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task ExportAsync(ChatConversation chat)
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task<string?> RenameAsync(string title)
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task<SettingsSelection?> SettingsAsync(ChatModelOptions options, bool manage)
+    {
+        throw new NotSupportedException();
+    }
+
+    public Task ErrorAsync(string message)
+    {
+        throw new NotSupportedException();
+    }
+}

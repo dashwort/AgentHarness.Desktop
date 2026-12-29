@@ -1,19 +1,15 @@
-using AgentHarness.Adapters.CodeExecution;
-using AgentHarness.Adapters.Models;
-using AgentHarness.Adapters.Models.Providers;
 using AgentHarness.Adapters.Security;
 using AgentHarness.Adapters.SessionStorage;
 using AgentHarness.Adapters.SkillCatalog;
 using AgentHarness.Adapters.Tools;
-using AgentHarness.Chat.Hosting;
+using AgentHarness.StudioAdapters.Hosting;
 using AgentHarness.Chat.Approval;
 using AgentHarness.Chat.Models;
 using AgentHarness.Tests.Chat;
 using AgentHarness.Tests.Models;
 using System.Text.Json;
-using AgentHarness.Core.Application;
-using AgentHarness.Core.Domain;
-using AgentHarness.Core.Ports.Outbound;
+using AgentHarness.Domain;
+using AgentHarness.Ports.Outbound;
 using Xunit;
 
 namespace AgentHarness.Tests.Tools;
@@ -49,9 +45,15 @@ public class ToolAccessTests : IDisposable
 
         var tools = Create(policy);
 
-        var picker = ChatAgentHost.AvailableTools(_root, Profile.ReadOnly);
+        var picker = await new ChatRuntime(Path.GetTempPath()).AvailableToolsAsync(_root, new ChatModelOptions { Access = Profile.ReadOnly });
 
-        Assert.Equal(tools.Tools, picker);
+        var extensions = new SessionExtensions(Path.Combine(_root, "preview"));
+
+        var catalog = new TaskTools(tools, extensions);
+
+        Assert.Equal(catalog.Tools, picker);
+
+        Assert.DoesNotContain(picker, tool => tool.Effect is ToolEffect.Write or ToolEffect.Command);
     }
 
     [Theory]
@@ -95,11 +97,11 @@ public class ToolAccessTests : IDisposable
 
         var names = json.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName);
 
-        string[] expected = ["list_directory", "complete_step", "amend_plan"];
+        string[] expected = ["list_directory", "complete_step", "amend_plan", "block_plan"];
 
         if (access == Profile.Project && view)
         {
-            expected = ["list_directory", "run_command", "complete_step", "amend_plan"];
+            expected = ["list_directory", "run_command", "complete_step", "amend_plan", "block_plan"];
         }
 
         Assert.Equal(expected, names);
@@ -110,7 +112,7 @@ public class ToolAccessTests : IDisposable
 
         using var review = JsonDocument.Parse(handler.Requests[2]);
 
-        Assert.Equal("amend_plan", ToolName(Assert.Single(review.RootElement.GetProperty("tools").EnumerateArray())));
+        Assert.Equal(["amend_plan", "block_plan"], review.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName));
 
         Assert.DoesNotContain("search_tools", request);
     }

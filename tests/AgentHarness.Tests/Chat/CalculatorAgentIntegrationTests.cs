@@ -1,8 +1,7 @@
-using AgentHarness.Adapters.Security;
 using AgentHarness.Chat.Approval;
-using AgentHarness.Chat.Hosting;
+using AgentHarness.StudioAdapters.Hosting;
 using AgentHarness.Chat.Models;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;

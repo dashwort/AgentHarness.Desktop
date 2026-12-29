@@ -1,11 +1,13 @@
 using AgentHarness.Chat.Presentation;
-using AgentHarness.Core.Domain;
+using AgentHarness.Domain;
 
 namespace AgentHarness.Chat.Models;
 
 /// <summary>A message in a conversation.</summary>
 public record ChatMessage(ChatRole Role, string Text, string[]? Files = null)
 {
+    internal const string Interrupted = "Interrupted · inspect workspace before retrying";
+
     /// <summary>Gets the time spent executing this turn, when recorded.</summary>
     public int? ElapsedSeconds
     {
@@ -37,15 +39,13 @@ public record ChatMessage(ChatRole Role, string Text, string[]? Files = null)
     public DateTimeOffset Created { get; init; } = DateTimeOffset.UtcNow;
 
     /// <summary>Live shell output, excluded from saved conversations.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public string? CommandOutput
+    internal string? CommandOutput
     {
         get; init;
     }
 
     /// <summary>Gets transient Ollama display output for this open conversation.</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public string? OllamaThinking
+    internal string? OllamaThinking
     {
         get; init;
     }
@@ -85,6 +85,12 @@ public record ChatMessage(ChatRole Role, string Text, string[]? Files = null)
 
     /// <summary>Gets the proposed change, when available.</summary>
     public ChatDiff? Diff
+    {
+        get; init;
+    }
+
+    /// <summary>Gets whether a retry requires reviewing possible side effects.</summary>
+    public bool RequiresWorkspaceReview
     {
         get; init;
     }

@@ -7,7 +7,7 @@ The Windows desktop client uses WinUI 3 and the existing AgentHarness runtime. T
 Run `AgentHarness.Desktop.exe` after extracting the complete ZIP. Studio opens an empty chat and checks Ollama at `http://localhost:11434`. With no saved choice it selects the only available model or asks you to choose.
 
 - Choose a workspace from the left pane. Each conversation keeps its own workspace and model settings.
-- Open **Settings â†’ Providers** to manage named connections. Select **+ Add provider**, choose a service, enter an API key or environment variable name, and select **Test connection**. Pick a model from the returned list and select **Save**.
+- Open **Settings → Providers** to manage named connections. Select **+ Add provider**, choose a service, enter an API key or environment variable name, and select **Test connection**. Pick a model from the returned list and select **Save**.
 - Open the model menu beside the message box. **Reasoning effort** applies to the next message. The menu shows supported levels for known models and Automatic for others. **Choose model** opens connection settings. **Make default for new chats** sets the choice for future chats. Confirm before sharing prior messages with another connection.
 - For an unreachable server, click **Open Settings**. Start Ollama if needed, check the address and test again. To install a model locally, enter a tag and confirm the download. Cancel and retry to resume. Sending the first message loads the model.
 - Change **Progress detail** during a reply. Compact shows the action and timer. Standard lets you expand earlier steps. Detailed opens the steps and any provider summaries as they arrive. Select the folded line above a finished reply to review it.
@@ -24,7 +24,19 @@ Run `AgentHarness.Desktop.exe` after extracting the complete ZIP. Studio opens a
 
 ## Task checklist
 
-Studio keeps a checklist for each request. The **Plan** checkbox shows or hides it. Hiding the checklist keeps the same execution rules. A check mark means the agent marked an item complete. Use the command output and final answer to judge what it verified.
+Studio can answer ordinary conversation directly. It creates a checklist for tool work.
+
+To require evidence for specific commands, start a message with one or more check lines.
+
+```text
+/check dotnet build
+/check dotnet test
+Make the requested changes and verify the result.
+```
+
+Each check still needs the usual permissions. Studio lists outstanding checks when a run stops. A successful check must be repeated after a later edit. Tool work without declared checks is labelled **Unverified**.
+
+The **Plan** checkbox shows or hides it. Hiding the checklist keeps the same execution rules. A check mark means the agent marked an item complete. Use the command output and final answer to judge what it verified.
 
 The agent can inspect the workspace before it creates a plan. Creating the checklist activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can add one round of missing work or report what remains blocked. Each Project command still needs fresh approval.
 
@@ -97,6 +109,10 @@ pwsh -File scripts/native-ui-smoke.ps1 -Exe <path-to-AgentHarness.Desktop.exe> -
 5. In a disposable workspace, check a tool request with approval prompts enabled. Deny the first request and verify the file is absent. Approve the second request and inspect the file. Check Stop during a streamed reply.
 6. Test the configured provider with a non-sensitive prompt. Check context, usage, events and any provider-supplied reasoning summary. Verify a failed endpoint reports an error.
 
+
+## MVVM boundaries
+
+WinUI controls render presentation state and forward user actions. Workspace view models own selection, drafts, settings, connection checks, approvals and run progress. The chat model references only Domain. StudioAdapters parses tool arguments for approval previews and handles JSON storage. A command without a preview is denied. The composition root supplies these services through constructors.
 
 ## Validation
 

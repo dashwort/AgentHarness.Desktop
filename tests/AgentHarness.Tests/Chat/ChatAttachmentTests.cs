@@ -1,4 +1,4 @@
-using AgentHarness.Chat.Attachments;
+using AgentHarness.StudioAdapters.Attachments;
 using Xunit;
 
 namespace AgentHarness.Tests.Chat;
@@ -16,7 +16,7 @@ public class ChatAttachmentTests
 
             await File.WriteAllTextAsync(path, "hello");
 
-            var result = await ChatAttachmentReader.ReadAsync([path]);
+            var result = await new ChatAttachmentReader().ReadAsync([path]);
 
             Assert.Contains("notes.txt", result);
 
@@ -39,11 +39,11 @@ public class ChatAttachmentTests
 
             await File.WriteAllBytesAsync(path, [0, 1, 2]);
 
-            await Assert.ThrowsAsync<InvalidDataException>(() => ChatAttachmentReader.ReadAsync([path]));
+            await Assert.ThrowsAsync<InvalidDataException>(() => new ChatAttachmentReader().ReadAsync([path]));
 
             await File.WriteAllTextAsync(path, new string('a', 65537));
 
-            await Assert.ThrowsAsync<InvalidDataException>(() => ChatAttachmentReader.ReadAsync([path]));
+            await Assert.ThrowsAsync<InvalidDataException>(() => new ChatAttachmentReader().ReadAsync([path]));
         }
         finally
         {

@@ -1,6 +1,4 @@
-using AgentHarness.Adapters.Models.Providers;
 using AgentHarness.Chat.Models;
-using AgentHarness.Core.Domain;
 using Xunit;
 
 namespace AgentHarness.Tests.Models;

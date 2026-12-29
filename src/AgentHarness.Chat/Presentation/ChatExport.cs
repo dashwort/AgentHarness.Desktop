@@ -4,13 +4,11 @@ using AgentHarness.Chat.Models;
 namespace AgentHarness.Chat.Presentation;
 
 /// <summary>Exports a conversation with common credential patterns removed.</summary>
-public static partial class ChatExport
+public static class ChatExport
 {
-    [GeneratedRegex("""(?i)(?:"(?:api[_-]?key|token|password|secret)"|'(?:api[_-]?key|token|password|secret)')\s*:\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)""")]
-    private static partial Regex QuotedCredentials();
+    private static readonly Regex QuotedCredentials = new("""(?i)(?:"(?:api[_-]?key|token|password|secret)"|'(?:api[_-]?key|token|password|secret)')\s*:\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)""", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
-    [GeneratedRegex(@"(?i)\b(?:sk-[a-z0-9_-]{8,}|bearer\s+[a-z0-9._~+/-]+=*|(?:api[_-]?key|token|password|secret)\s*[:=]\s*[^\s,;]+)")]
-    private static partial Regex Credentials();
+    private static readonly Regex Credentials = new(@"(?i)\b(?:sk-[a-z0-9_-]{8,}|bearer\s+[a-z0-9._~+/-]+=*|(?:api[_-]?key|token|password|secret)\s*[:=]\s*[^\s,;]+)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
     /// <summary>Renders visible messages as Markdown and omits attachment snapshots.</summary>
     public static string Render(ChatConversation chat)
@@ -31,9 +29,9 @@ public static partial class ChatExport
 
         var text = string.Join("\n\n", sections) + "\n";
 
-        var quoted = QuotedCredentials().Replace(text, "[redacted]");
+        var quoted = QuotedCredentials.Replace(text, "[redacted]");
 
-        var result = Credentials().Replace(quoted, "[redacted]");
+        var result = Credentials.Replace(quoted, "[redacted]");
 
         return result;
     }

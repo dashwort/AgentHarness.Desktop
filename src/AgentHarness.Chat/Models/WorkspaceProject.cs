@@ -1,11 +1,10 @@
-using AgentHarness.Adapters.Security;
+using AgentHarness.Domain;
 namespace AgentHarness.Chat.Models;
 
 /// <summary>A folder and its shared chat settings.</summary>
 public record WorkspaceProject(string Folder)
 {
     /// <summary>Gets the project's approval mode.</summary>
-    [System.Text.Json.Serialization.JsonConverter(typeof(LegacyProfileConverter))]
     public Profile Access
     {
         get; init;
@@ -27,5 +26,46 @@ public record WorkspaceProject(string Folder)
     public string[]? EnabledTools
     {
         get; init;
+    }
+
+    /// <summary>Compares all project permissions, including explicit tool selection.</summary>
+    public bool HasSamePermissions(WorkspaceProject? other)
+    {
+        if (other == null || Access != other.Access || CommandsEnabled != other.CommandsEnabled)
+        {
+            return false;
+        }
+
+        if (ReviewFiles != other.ReviewFiles)
+        {
+            return false;
+        }
+
+        if (EnabledTools == null || other.EnabledTools == null)
+        {
+            bool bothDefault = EnabledTools == other.EnabledTools;
+
+            return bothDefault;
+        }
+
+        bool same = EnabledTools.SequenceEqual(other.EnabledTools);
+
+        return same;
+    }
+
+    /// <summary>Compares paths using the platform's path casing rules.</summary>
+    public static bool SameFolder(string first, string second)
+    {
+        var comparison = StringComparison.Ordinal;
+
+        if (OperatingSystem.IsWindows())
+        {
+            comparison = StringComparison.OrdinalIgnoreCase;
+        }
+
+        bool same = Path.TrimEndingDirectorySeparator(Path.GetFullPath(first))
+            .Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)), comparison);
+
+        return same;
     }
 }

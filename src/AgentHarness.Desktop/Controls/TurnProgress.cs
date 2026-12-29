@@ -18,7 +18,7 @@ internal sealed class TurnProgress : StackPanel
     {
         Spacing = 5;
 
-        _toggle.Style = (Style)Application.Current.Resources["IconButtonStyle"];
+        _toggle.Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["IconButtonStyle"];
 
         _toggle.Padding = new Thickness(0, 3, 6, 3);
 

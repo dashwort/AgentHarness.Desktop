@@ -4,7 +4,7 @@ using System.Text;
 namespace AgentHarness.Chat.Presentation;
 
 /// <summary>Parses the supported Markdown table and code features as plain text.</summary>
-public static partial class ChatMarkdown
+public static class ChatMarkdown
 {
     private static readonly HashSet<string> Languages = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -16,14 +16,11 @@ public static partial class ChatMarkdown
         "python", "py", "powershell", "ps1", "bash", "shell", "sh"
     };
 
-    [GeneratedRegex("""(?<comment>//[^\r\n]*)|(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|(?<number>\b\d+(?:\.\d+)?\b)|(?<keyword>\b(?:var|let|const|return|if|else|for|while|class|new|public|private|static|async|await|using|namespace|def|import|from|in|is|None|True|False|true|false|null|function|export|interface|type|try|catch|throw|param)\b)""")]
-    private static partial Regex CodePattern();
+    private static readonly Regex CodePattern = new("""(?<comment>//[^\r\n]*)|(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|(?<number>\b\d+(?:\.\d+)?\b)|(?<keyword>\b(?:var|let|const|return|if|else|for|while|class|new|public|private|static|async|await|using|namespace|def|import|from|in|is|None|True|False|true|false|null|function|export|interface|type|try|catch|throw|param)\b)""", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
-    [GeneratedRegex("""(?<comment>\x23[^\r\n]*)|(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(?<number>\b\d+(?:\.\d+)?\b)|(?<keyword>\b(?:var|let|const|return|if|else|for|while|class|new|public|private|static|async|await|using|namespace|def|import|from|in|is|None|True|False|true|false|null|function|export|interface|type|try|catch|throw|param)\b)""")]
-    private static partial Regex HashCodePattern();
+    private static readonly Regex HashCodePattern = new("""(?<comment>\x23[^\r\n]*)|(?<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(?<number>\b\d+(?:\.\d+)?\b)|(?<keyword>\b(?:var|let|const|return|if|else|for|while|class|new|public|private|static|async|await|using|namespace|def|import|from|in|is|None|True|False|true|false|null|function|export|interface|type|try|catch|throw|param)\b)""", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
-    [GeneratedRegex(@"^:?-{3,}:?$")]
-    private static partial Regex SeparatorPattern();
+    private static readonly Regex SeparatorPattern = new(@"^:?-{3,}:?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
 
     /// <summary>Splits a table row while preserving escaped pipes and inline code.</summary>
     public static string[] TableRow(string line)
@@ -164,7 +161,7 @@ public static partial class ChatMarkdown
     {
         var cells = TableRow(line);
 
-        bool valid = cells.Length >= 2 && cells.All(cell => SeparatorPattern().IsMatch(cell));
+        bool valid = cells.Length >= 2 && cells.All(cell => SeparatorPattern.IsMatch(cell));
 
         return valid;
     }
@@ -222,12 +219,12 @@ public static partial class ChatMarkdown
 
         if (HashLanguages.Contains(name))
         {
-            var hashPattern = HashCodePattern();
+            var hashPattern = HashCodePattern;
 
             return hashPattern;
         }
 
-        var pattern = CodePattern();
+        var pattern = CodePattern;
 
         return pattern;
     }

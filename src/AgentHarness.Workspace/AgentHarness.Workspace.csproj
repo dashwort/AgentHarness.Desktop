@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="AgentHarness.Ports" Version="[$(HarnessVersion)]" />
+    <ProjectReference Include="../AgentHarness.Chat/AgentHarness.Chat.csproj" />
+    <InternalsVisibleTo Include="AgentHarness.Desktop" />
+    <InternalsVisibleTo Include="AgentHarness.Tests" />
+    <InternalsVisibleTo Include="AgentHarness.StudioAdapters" />
+  </ItemGroup>
+</Project>

@@ -1,13 +1,15 @@
+using AgentHarness.Chat.Models;
+using AgentHarness.Ports.Outbound;
+using AgentHarness.Protocol;
 using AgentHarness.Adapters.CodeExecution;
 using AgentHarness.Adapters.Security;
 using AgentHarness.Adapters.SessionStorage;
 using AgentHarness.Adapters.SkillCatalog;
 using AgentHarness.Adapters.Tools;
 using AgentHarness.Chat.Approval;
-using AgentHarness.Chat.Hosting;
-using AgentHarness.Chat.Models;
-using AgentHarness.Core.Application;
-using AgentHarness.Core.Domain;
+using AgentHarness.StudioAdapters.Hosting;
+using AgentHarness.Application;
+using AgentHarness.Domain;
 using AgentHarness.Tests.Models;
 using Xunit;
 
@@ -28,7 +30,7 @@ public class ProjectCommandTests : IDisposable
     private Toolbox Create(bool real = false)
     {
 
-        var policy = new Policy(_root, new(Profile.Project), _gate.ConfirmAsync);
+        var policy = new Policy(_root, new(Profile.Project), new ApprovalAdapter(_gate).ConfirmAsync);
 
         Func<HostCommand, CancellationToken, ValueTask<Output>>? runner = Start;
 
@@ -78,7 +80,7 @@ public class ProjectCommandTests : IDisposable
 
             string command = OutsideCommand(marker);
 
-            var policy = new Policy(_root, new(Profile.FullAccess), _gate.ConfirmAsync);
+            var policy = new Policy(_root, new(Profile.FullAccess), new ApprovalAdapter(_gate).ConfirmAsync);
 
             var tools = new Toolbox(_root, new Skills([]), policy);
 
@@ -148,7 +150,7 @@ public class ProjectCommandTests : IDisposable
 
         Assert.True(Path.IsPathFullyQualified(launched.Shell));
 
-        Assert.Contains(@"first\n echo second\u001B", HostCommand.Preview(review.Call));
+        Assert.Contains(@"first\n echo second\u001B", review.Command);
 
         foreach (var next in new[] { call, Command("echo changed") })
         {
@@ -190,11 +192,13 @@ public class ProjectCommandTests : IDisposable
 
         var model = RecordedResponses.From([new(Call: command), new(Call: command), new("done")]);
 
-        var runner = new AgentRunner(model, box, box, policy, new AgentHarness.Tests.Runtime.RunnerStore(), new ContextManager());
+        var runner = new AgentRunner(model, box, new AgentHarness.Tests.Runtime.RunnerStore(), new JsonModelProtocol(), new ContextManager(new JsonModelProtocol()));
 
         var state = await runner.RunAsync(new("denied", "Verify the change."));
 
-        Assert.Equal(Reason.Completed, state.Stop);
+        Assert.Equal(Reason.ActionDenied, state.Stop);
+
+        Assert.Equal(TaskOutcome.Blocked, state.Outcome);
 
         Assert.Contains("skipped", state.Answer, StringComparison.OrdinalIgnoreCase);
 
@@ -252,15 +256,15 @@ public class ProjectCommandTests : IDisposable
     [Fact]
     public async Task RegistryAndTaskWrapperRequireLiveApproval()
     {
-        var policy = new Policy(_root, new(Profile.Project), _gate.ConfirmAsync);
+        var policy = new Policy(_root, new(Profile.Project), new ApprovalAdapter(_gate).ConfirmAsync);
 
         var tools = new Toolbox(_root, new Skills([]), policy, runHost: Start);
 
-        var registry = new TaskTools(tools, policy, new SessionExtensions(_root));
+        var registry = new TaskTools(tools, new SessionExtensions(_root));
 
         Assert.Contains(registry.Tools, t => t.Name == "run_command" && t.Initial);
 
-        Assert.Contains(ChatAgentHost.AvailableTools(_root, Profile.Project), t => t.Name == "run_command" && t.Initial);
+        Assert.Contains(await new ChatRuntime(Path.GetTempPath()).AvailableToolsAsync(_root, new ChatModelOptions { Access = Profile.Project }), t => t.Name == "run_command" && t.Initial);
 
         Assert.DoesNotContain(registry.Tools, t => t.Name == "task_run");
 
