@@ -1,0 +1,134 @@
+using AgentHarness.Adapters.CodeExecution;
+using AgentHarness.Adapters.Models;
+using AgentHarness.Adapters.Models.Providers;
+using AgentHarness.Adapters.Security;
+using AgentHarness.Adapters.SessionStorage;
+using AgentHarness.Adapters.SkillCatalog;
+using AgentHarness.Adapters.Tools;
+using AgentHarness.Chat.Hosting;
+using AgentHarness.Chat.Approval;
+using AgentHarness.Chat.Models;
+using AgentHarness.Tests.Chat;
+using AgentHarness.Tests.Models;
+using System.Text.Json;
+using AgentHarness.Core.Application;
+using AgentHarness.Core.Domain;
+using AgentHarness.Core.Ports.Outbound;
+using Xunit;
+
+namespace AgentHarness.Tests.Tools;
+
+public class ToolAccessTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory().FullName;
+    private readonly List<Call> _requests = [];
+
+    private ValueTask<bool> Confirm(Call call, CancellationToken token)
+    {
+        _requests.Add(call);
+
+        var approval = ValueTask.FromResult(true);
+
+        return approval;
+    }
+
+    private Toolbox Create(Policy policy, IEnumerable<string>? enabled = null)
+    {
+        HostTool custom = new(new("custom", "secret handler"), (_, _) => throw new InvalidOperationException());
+
+        var tools = new Toolbox(_root, new Skills([]), policy,
+            [custom], enabledTools: enabled);
+
+        return tools;
+    }
+
+    [Fact]
+    public async Task ReadOnlyPickerMatchesPolicy()
+    {
+        var policy = new Policy(_root, new(Profile.ReadOnly), Confirm);
+
+        var tools = Create(policy);
+
+        var picker = ChatAgentHost.AvailableTools(_root, Profile.ReadOnly);
+
+        Assert.Equal(tools.Tools, picker);
+    }
+
+    [Theory]
+    [InlineData(Profile.Project, true)]
+    [InlineData(Profile.Project, false)]
+    [InlineData(Profile.ReadOnly, true)]
+    [InlineData(Profile.ReadOnly, false)]
+    public async Task DesktopSendsOnlySelectedPermittedTools(Profile access, bool view)
+    {
+        var gate = new ApprovalGate();
+
+        if (view)
+        {
+            gate.Requested += _ => throw new InvalidOperationException();
+        }
+
+        using var handler = new SequenceHandler(
+            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"create_plan","arguments":{"steps":["Inspect"]}}}]},"done":true}""",
+            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"complete_step","arguments":{}}}]},"done":true}""",
+            """{"message":{"role":"assistant","content":"ok"},"done":true}""");
+
+        var host = new ChatAgentHost(Path.Combine(_root, "state"), gate, () => handler);
+
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
+
+        var chat = ChatConversation.Create("test", folder, "installed");
+
+        var options = new ChatModelOptions(Model: "installed")
+        {
+            Access = access,
+            EnabledTools = ["run_command", "list_directory", "custom"]
+        };
+
+        await host.RunAsync(chat, "Inspect", options, new ChatEventCollector());
+
+        Assert.Equal(3, handler.Requests.Count);
+
+        var request = handler.Requests[1];
+
+        using var json = JsonDocument.Parse(request);
+
+        var names = json.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName);
+
+        string[] expected = ["list_directory", "complete_step", "amend_plan"];
+
+        if (access == Profile.Project && view)
+        {
+            expected = ["list_directory", "run_command", "complete_step", "amend_plan"];
+        }
+
+        Assert.Equal(expected, names);
+
+        Assert.Contains("create_plan", handler.Requests[0]);
+
+        Assert.DoesNotContain("run_command", handler.Requests[0]);
+
+        using var review = JsonDocument.Parse(handler.Requests[2]);
+
+        Assert.Equal("amend_plan", ToolName(Assert.Single(review.RootElement.GetProperty("tools").EnumerateArray())));
+
+        Assert.DoesNotContain("search_tools", request);
+    }
+
+    private static string ToolName(JsonElement definition)
+    {
+        if (definition.TryGetProperty("function", out var function))
+        {
+            definition = function;
+        }
+
+        var name = definition.GetProperty("name").GetString()!;
+
+        return name;
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(_root, true);
+    }
+}

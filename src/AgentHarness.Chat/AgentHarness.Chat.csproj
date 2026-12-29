@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="AgentHarness.Core" Version="[$(HarnessVersion)]" />
+    <PackageReference Include="AgentHarness.Adapters" Version="[$(HarnessVersion)]" />
+  </ItemGroup>
+</Project>

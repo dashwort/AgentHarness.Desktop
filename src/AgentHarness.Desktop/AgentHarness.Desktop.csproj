@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AgentHarness.Desktop</RootNamespace>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OS)' == 'Windows_NT'">
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishSingleFile>false</PublishSingleFile>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
+    <ProjectReference Include="../AgentHarness.Chat/AgentHarness.Chat.csproj" />
+    <PackageReference Include="AgentHarness.Adapters" Version="[$(HarnessVersion)]" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeTestTranslations)' != 'true'">
+    <EmbeddedResource Remove="Strings/UiStrings.fr.resx" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <Compile Remove="**/*.cs" />
+  </ItemGroup>
+  <Target Name="ReportDesktopPlatform" BeforeTargets="Build" Condition="'$(OS)' != 'Windows_NT'">
+    <Message Importance="high" Text="AgentHarness Desktop requires Windows. The native client was skipped." />
+  </Target>
+  <Target Name="RequireWindowsForDesktopPublish" BeforeTargets="Publish" Condition="'$(OS)' != 'Windows_NT'">
+    <Error Text="Publish AgentHarness Desktop on Windows." />
+  </Target>
+  <Target Name="IncludeDesktopXamlInPublish" AfterTargets="ComputeFilesToPublish" Condition="'$(OS)' == 'Windows_NT'">
+    <ItemGroup>
+      <DesktopXamlResource Include="$(TargetDir)$(AssemblyName).pri;$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)InspectorView.xbf" />
+      <ResolvedFileToPublish Include="@(DesktopXamlResource)">
+        <RelativePath>%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+    <Error Condition="!Exists('$(TargetDir)$(AssemblyName).pri')" Text="The desktop XAML resource index was not built." />
+    <Error Condition="!Exists('$(TargetDir)App.xbf') or !Exists('$(TargetDir)MainWindow.xbf') or !Exists('$(TargetDir)InspectorView.xbf')" Text="The desktop XAML resources were not built." />
+  </Target>
+</Project>

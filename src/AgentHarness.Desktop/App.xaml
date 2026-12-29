@@ -1,0 +1,66 @@
+<Application
+    x:Class="AgentHarness.Desktop.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <controls:XamlControlsResources />
+      </ResourceDictionary.MergedDictionaries>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+          <SolidColorBrush x:Key="BrandBrush" Color="#4279E8" />
+          <SolidColorBrush x:Key="PrimaryInkBrush" Color="White" />
+          <SolidColorBrush x:Key="CanvasBrush" Color="#17191D" />
+          <SolidColorBrush x:Key="PaneBrush" Color="#202329" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#24272E" />
+          <SolidColorBrush x:Key="RaisedBrush" Color="#2C3038" />
+          <SolidColorBrush x:Key="LineBrush" Color="#373C46" />
+          <SolidColorBrush x:Key="InkBrush" Color="#F1F2F5" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#A7AFBD" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="#94B9FF" />
+          <SolidColorBrush x:Key="CodeBrush" Color="#191C22" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="BrandBrush" Color="#4279E8" />
+          <SolidColorBrush x:Key="PrimaryInkBrush" Color="White" />
+          <SolidColorBrush x:Key="CanvasBrush" Color="#F5F6F9" />
+          <SolidColorBrush x:Key="PaneBrush" Color="#E8EBF1" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="RaisedBrush" Color="#E0E5EF" />
+          <SolidColorBrush x:Key="LineBrush" Color="#C9CFDB" />
+          <SolidColorBrush x:Key="InkBrush" Color="#20242C" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#525C6C" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="#255DBD" />
+          <SolidColorBrush x:Key="CodeBrush" Color="#E8EBF1" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+          <SolidColorBrush x:Key="BrandBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+          <SolidColorBrush x:Key="PrimaryInkBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+          <SolidColorBrush x:Key="CanvasBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="PaneBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="RaisedBrush" Color="{ThemeResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="LineBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="MutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+          <SolidColorBrush x:Key="CodeBrush" Color="{ThemeResource SystemColorWindowColor}" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <Style x:Key="IconButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="9,7" />
+        <Setter Property="Foreground" Value="{ThemeResource MutedBrush}" />
+      </Style>
+      <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource BrandBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource PrimaryInkBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="15,8" />
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>
