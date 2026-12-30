@@ -5,6 +5,32 @@ namespace AgentHarness.Chat.Presentation;
 /// <summary>Formats the public events of a single assistant turn.</summary>
 public static class ChatProgress
 {
+    internal static string Inspection(ChatMessage message)
+    {
+        if (message.SessionId == null || message.SessionRevision == null)
+        {
+            return "";
+        }
+
+        var text = $"Session {message.SessionId} · revision {message.SessionRevision}";
+
+        if (message.PendingOperationId != null)
+        {
+            text += "\nPending operation " + message.PendingOperationId;
+        }
+
+        return text;
+    }
+
+    internal static bool CanResume(ChatMessage message)
+    {
+        bool stopped = message.Status is "Cancelled" or ChatMessage.Interrupted;
+
+        bool resumable = stopped && message.SessionId != null && message.PendingOperationId == null;
+
+        return resumable;
+    }
+
     /// <summary>Describes the latest action and running time.</summary>
     public static string Live(ChatMessage message)
     {
@@ -79,7 +105,9 @@ public static class ChatProgress
 
     private static bool IsStep(ChatActivity item)
     {
-        bool step = item.Kind is "model" or "tool" or "retry";
+        bool live = item.Kind is "model" or "tool" or "retry";
+
+        bool step = item.OperationId != null || live;
 
         return step;
     }

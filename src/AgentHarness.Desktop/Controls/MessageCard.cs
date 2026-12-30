@@ -158,6 +158,17 @@ internal sealed class MessageCard : StackPanel
 
     private void AddDetails(ChatMessage message)
     {
+        var inspection = ChatProgress.Inspection(message);
+
+        if (inspection.Length > 0)
+        {
+            var text = Ui.Text(inspection, 12, true);
+
+            text.IsTextSelectionEnabled = true;
+
+            _body.Children.Add(text);
+        }
+
         if (message.Diff != null)
         {
             _body.Children.Add(DiffView(message.Diff));
@@ -245,7 +256,7 @@ internal sealed class MessageCard : StackPanel
 
         row.Children.Add(Ui.ActionButton(DesktopText.Get(action), () => _action(action, _index)));
 
-        if (message.SessionId != null && CanResume(message.Status))
+        if (ChatProgress.CanResume(message))
         {
             row.Children.Add(Ui.ActionButton("Resume", () => _action("Resume", _index)));
         }
@@ -255,10 +266,4 @@ internal sealed class MessageCard : StackPanel
         return row;
     }
 
-    private static bool CanResume(string? status)
-    {
-        bool resumable = status == "Cancelled" || status?.StartsWith("Interrupted", StringComparison.Ordinal) == true;
-
-        return resumable;
-    }
 }

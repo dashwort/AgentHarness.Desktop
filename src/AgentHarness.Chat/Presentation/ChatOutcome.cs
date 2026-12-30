@@ -74,15 +74,15 @@ public static class ChatOutcome
         return text;
     }
 
-    internal static string Finish(string status, string answer, IReadOnlyList<ChatActivity> events)
+    internal static string Finish(string status, State? state, IReadOnlyList<ChatActivity> events)
     {
-        bool assessed = Enum.TryParse<TaskOutcome>(status, out _);
-
-        bool final = assessed || status is "Completed" or "PlanBlocked";
+        bool final = state?.Stop is Reason.Completed or Reason.PlanBlocked || status == "Completed";
 
         if (final)
         {
-            return answer;
+            string text = state?.Answer ?? "";
+
+            return text;
         }
 
         string reason = status switch
@@ -93,7 +93,7 @@ public static class ChatOutcome
             _ => "Run stopped. " + status
         };
 
-        var saved = events.LastOrDefault(a => a.Kind == "tool_result" && a.Detail.StartsWith("Saved "));
+        var saved = events.LastOrDefault(a => a.FileSaved);
 
         var error = events.LastOrDefault(a => a.Kind == "tool_error");
 

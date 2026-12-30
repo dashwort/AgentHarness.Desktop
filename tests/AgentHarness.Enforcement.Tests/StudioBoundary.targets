@@ -1,0 +1,13 @@
+<Project>
+  <!-- Capture the compiler's actual project inputs, including generated WinUI types and transitive references. -->
+  <Target Name="WriteStudioBoundaryInputs" BeforeTargets="CoreCompile" DependsOnTargets="FindReferenceAssembliesForReferences"
+          Condition="'$(AllowedHarnessReferences)' != ''">
+    <PropertyGroup>
+      <StudioManifest>$(BaseIntermediateOutputPath)$(Configuration)/StudioBoundary</StudioManifest>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(StudioManifest).sources" Lines="@(Compile->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(StudioManifest).references" Lines="@(ReferencePathWithRefAssemblies->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(StudioManifest).defines" Lines="$(DefineConstants)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(StudioManifest).assembly" Lines="$(TargetPath)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+</Project>

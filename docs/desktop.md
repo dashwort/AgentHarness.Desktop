@@ -40,7 +40,13 @@ The **Plan** checkbox shows or hides it. Hiding the checklist keeps the same exe
 
 The agent can inspect the workspace before it creates a plan. Creating the checklist activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can add one round of missing work or report what remains blocked. Each Project command still needs fresh approval.
 
-When a chat resumes, Studio reads the saved checklist and preserves completed and blocked work. If an interrupted command has an unknown outcome, inspect the workspace before starting a new run. The runner does not replay that command automatically.
+### Interrupted work
+
+Select the progress line on a stopped reply to review recorded actions. Studio identifies each action by its runtime operation ID. A file saved before a cancellation still appears once in the timeline if a later resume fails before another tool runs. Closing and reopening the chat keeps the save notice and the review requirement.
+
+The reply shows a selectable session ID, checkpoint revision and any pending operation ID. If an action has an unknown result, inspect the workspace and any running processes. Studio hides **Resume** for known pending operations. It never marks them successful or sends a recovery decision automatically. For explicit recovery, inspect the same session in the runtime CLI first. Use the current revision, the matching operation ID when required and a new decision ID. Reuse a decision ID only when resending the exact same decision.
+
+**Resume** continues an interrupted or cancelled session after confirmation. It preserves the checklist, previous evidence and blocked work. **Retry** starts a separate conversation and may repeat changes. When review is required, inspect the workspace before choosing **I reviewed it**. Cancelling leaves the chat and draft untouched. A failed turn requiring review never puts its original request back into the composer.
 
 Conversation files and separate runtime session traces live under `%LOCALAPPDATA%\AgentHarness\Studio`. The portable application can be moved without moving that data. Deleting a conversation leaves its runtime traces in place.
 
@@ -113,6 +119,12 @@ pwsh -File scripts/native-ui-smoke.ps1 -Exe <path-to-AgentHarness.Desktop.exe> -
 ## MVVM boundaries
 
 WinUI controls render presentation state and forward user actions. Workspace view models own selection, drafts, settings, connection checks, approvals and run progress. The chat model references only Domain. StudioAdapters parses tool arguments for approval previews and handles JSON storage. A command without a preview is denied. The composition root supplies these services through constructors.
+
+Studio 0.3.0 uses runtime packages pinned to 0.3.0. The runtime owns outcomes, outstanding checks and the workspace review decision. Studio projects cumulative evidence into the timeline using bounded display labels. Raw request arguments and tool results stay in runtime storage. Live events provide progress only. If no checkpoint is available after an exception, Studio requires review.
+
+Release tests bind each project's compiler inputs and inspect its assembly references. AHS001 rejects direct construction of runners and runtime adapters. AHS002 restricts runtime calls to the hosting adapters. AHS003 rejects local outcome decisions and review flags derived from activity text. Keep these checks and their failing examples in `tests/AgentHarness.Enforcement.Tests`. The Windows build includes the WinUI project and generated XAML types.
+
+Keep the previous portable ZIP, matching runtime packages and a backup of the Studio data directory before changing versions. To roll back, close Studio and restore the matching application and data backup together. Preserve newer checkpoints separately. Never replay a pending action from a different version.
 
 ## Validation
 

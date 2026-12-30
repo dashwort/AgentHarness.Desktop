@@ -80,7 +80,9 @@ public record ChatConversation(string Id, string Title, string Workspace, string
             Messages = Messages.Take(index + 1).Select(message => message with
             {
                 Files = message.Files?.ToArray(),
-                SessionId = null
+                SessionId = null,
+                SessionRevision = null,
+                PendingOperationId = null
             }).ToArray()
         };
 
