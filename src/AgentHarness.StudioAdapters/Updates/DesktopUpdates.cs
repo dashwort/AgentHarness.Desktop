@@ -223,7 +223,7 @@ internal sealed class DesktopUpdates
         Changed?.Invoke();
     }
 
-    internal async Task InstallAsync(Func<bool> idle)
+    internal async Task InstallAsync(Func<bool> prepareForUpdate)
     {
         var release = _offer ?? throw new InvalidOperationException();
 
@@ -233,9 +233,9 @@ internal sealed class DesktopUpdates
 
         await ReleaseVerifier.VerifyAsync(stream, release, CancellationToken.None);
 
-        if (!idle() || _offer != release || !release.IsNewer(_installed))
+        if (_offer != release || !release.IsNewer(_installed) || !prepareForUpdate())
         {
-            throw new InvalidOperationException("Finish running tasks before restarting.");
+            throw new InvalidOperationException("Finish running tasks and clear queued messages before restarting.");
         }
 
         var info = new ProcessStartInfo(path)

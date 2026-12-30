@@ -27,7 +27,7 @@ Name: "{userprograms}\AgentHarness Studio"; Filename: "{app}\AgentHarness.Deskto
 
 [Run]
 Filename: "{app}\AgentHarness.Desktop.exe"; Description: "Launch AgentHarness Studio"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\AgentHarness.Desktop.exe"; Flags: nowait; Check: IsUpdate
+Filename: "{app}\AgentHarness.Desktop.exe"; Parameters: "--updated"; Flags: nowait; Check: IsUpdate
 
 [Code]
 function IsUpdate: Boolean;

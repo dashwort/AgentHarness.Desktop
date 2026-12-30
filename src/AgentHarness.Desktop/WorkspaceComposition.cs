@@ -33,7 +33,7 @@ internal sealed class WorkspaceComposition
 
         State = new(folder, library, providers);
 
-        _updates = new(window, new DesktopUpdates(home), () => State.Runs.Count == 0);
+        _updates = new(window, new DesktopUpdates(home), PrepareForUpdate);
 
         var dialogs = new DesktopDialogs(window, services.Settings, _updates);
 
@@ -120,9 +120,18 @@ internal sealed class WorkspaceComposition
         get;
     }
 
+    private bool PrepareForUpdate()
+    {
+        bool ready = Drafts.PrepareForUpdate();
+
+        return ready;
+    }
+
     internal async Task InitializeAsync()
     {
-        await Navigation.InitializeAsync();
+        bool afterUpdate = Environment.GetCommandLineArgs().Contains("--updated");
+
+        await Navigation.InitializeAsync(afterUpdate);
 
         _timer.Start();
 
