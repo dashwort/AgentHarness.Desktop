@@ -71,8 +71,8 @@ public class ToolAccessTests : IDisposable
         }
 
         using var handler = new SequenceHandler(
-            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"create_plan","arguments":{"steps":["Inspect"]}}}]},"done":true}""",
-            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"complete_step","arguments":{}}}]},"done":true}""",
+            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"create_plan","arguments":{"steps":["list_directory ."]}}}]},"done":true}""",
+            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"list_directory","arguments":{"path":"."}}}]},"done":true}""",
             """{"message":{"role":"assistant","content":"ok"},"done":true}""");
 
         var host = new ChatAgentHost(Path.Combine(_root, "state"), gate, () => handler);
@@ -97,22 +97,22 @@ public class ToolAccessTests : IDisposable
 
         var names = json.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName);
 
-        string[] expected = ["list_directory", "complete_step", "amend_plan", "block_plan"];
+        string[] expected = ["list_directory", "amend_plan", "block_plan"];
 
         if (access == Profile.Project && view)
         {
-            expected = ["list_directory", "run_command", "complete_step", "amend_plan", "block_plan"];
+            expected = ["list_directory", "run_command", "amend_plan", "block_plan"];
         }
 
         Assert.Equal(expected, names);
 
-        Assert.Contains("create_plan", handler.Requests[0]);
+        using var initial = JsonDocument.Parse(handler.Requests[0]);
 
-        Assert.DoesNotContain("run_command", handler.Requests[0]);
+        Assert.Equal(["create_plan", "block_plan", "list_directory"], initial.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName));
 
         using var review = JsonDocument.Parse(handler.Requests[2]);
 
-        Assert.Equal(["amend_plan", "block_plan"], review.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName));
+        Assert.Equal(["amend_plan", "block_plan", "list_directory"], review.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName));
 
         Assert.DoesNotContain("search_tools", request);
     }

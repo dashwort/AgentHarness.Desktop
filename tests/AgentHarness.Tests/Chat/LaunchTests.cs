@@ -19,8 +19,10 @@ public class LaunchTests
         Assert.Contains("inspect workspace", status);
     }
 
-    [Fact]
-    public void ToolJsonIsNotAnAnswerAndFailuresKeepEvidence()
+    [Theory]
+    [InlineData(Reason.RepeatedAction, "Stopped a repeated action.")]
+    [InlineData(Reason.OutputLimit, "The model reached its reply limit. Earlier steps may have run. Check progress before asking for a smaller next step.")]
+    public void ToolJsonIsNotAnAnswerAndFailuresKeepEvidence(Reason reason, string expected)
     {
         var run = new ChatRunState();
 
@@ -40,7 +42,7 @@ public class LaunchTests
             Display = "Blocked python calculator.py: managed commands only"
         });
 
-        var state = new State(new("run", "write"), "project", "model", [], [], new(), Stop: Reason.RepeatedAction)
+        var state = new State(new("run", "write"), "project", "model", [], [], new(), Stop: reason)
         {
             Evidence =
             [
@@ -57,7 +59,13 @@ public class LaunchTests
             ]
         };
 
-        var text = run.FinishText("RepeatedAction", state);
+        string status = ChatOutcome.Status(state);
+
+        Assert.Equal(reason.ToString(), status);
+
+        var text = run.FinishText(status, state);
+
+        Assert.StartsWith(expected, text);
 
         Assert.Contains("Saved calculator.py", text);
 

@@ -11,6 +11,30 @@ namespace AgentHarness.Tests.Chat;
 
 public class TaskProgressTests
 {
+    [Theory]
+    [InlineData(0, true, null, null)]
+    [InlineData(1, true, null, null)]
+    [InlineData(1, false, "Missing file", "Blocked")]
+    [InlineData(2, false, "Review failed", "Blocked")]
+    [InlineData(2, false, null, "OutputLimit")]
+    [InlineData(2, false, null, "Completed")]
+    public void CommandArgumentsStayOutOfProgress(int cursor, bool running, string? blocker, string? outcome)
+    {
+        const string command = "run_command build --token private";
+
+        var plan = new TaskPlan(["read_file notes.txt", command], cursor, Blocker: blocker);
+
+        var progress = TaskProgress.Create(plan, running, false, running && cursor == 1, outcome)!;
+
+        Assert.Equal(["read_file notes.txt", "run_command"], progress.Steps.Select(step => step.Title));
+
+        Assert.DoesNotContain("private", progress.Title);
+
+        Assert.DoesNotContain("private", progress.Detail);
+
+        Assert.Equal(command, plan.Items[1]);
+    }
+
     [Fact]
     public async Task CollapsePersistsForOneChatWithoutHidingItsPlan()
     {
@@ -106,6 +130,69 @@ public class TaskProgressTests
         {
             Assert.Equal(blocker, progress.Detail);
         }
+    }
+
+    [Theory]
+    [InlineData(0, "Run stopped", "Queued")]
+    [InlineData(1, "Done", "Run stopped")]
+    [InlineData(2, "Marked done", "Marked done")]
+    public void OutputLimitStopsAtTheRecordedCursor(int cursor, string first, string second)
+    {
+        var plan = new TaskPlan(["Read", "Build"], cursor);
+
+        var progress = TaskProgress.Create(plan, false, false, false, "OutputLimit")!;
+
+        Assert.Equal("Run stopped", progress.Status);
+
+        Assert.Equal(cursor, progress.Completed);
+
+        Assert.Equal([first, second], progress.Steps.Select(step => step.Status));
+
+        Assert.Contains("Run stopped", progress.Position);
+
+        Assert.DoesNotContain("All steps complete", progress.Title);
+
+        Assert.DoesNotContain("Up next", progress.Detail);
+
+        Assert.All(progress.Steps, step => Assert.False(step.Active));
+    }
+
+    [Theory]
+    [InlineData("Cancelled", "Cancelled")]
+    [InlineData("Cancelled · inspect workspace before retrying", "Cancelled")]
+    [InlineData("RepeatedAction", "Run stopped")]
+    [InlineData("PlanBlocked", "Blocked")]
+    [InlineData("Paused", "Paused")]
+    public void UnfinishedPlansShowWhyWorkStopped(string outcome, string expected)
+    {
+        var plan = new TaskPlan(["Read", "Build"], 1);
+
+        var progress = TaskProgress.Create(plan, false, false, false, outcome)!;
+
+        Assert.Equal(expected, progress.Status);
+
+        Assert.Equal(["Done", expected], progress.Steps.Select(step => step.Status));
+    }
+
+    [Theory]
+    [InlineData(true, false, false, "Running")]
+    [InlineData(true, false, true, "Waiting for approval")]
+    [InlineData(true, true, false, "Stopping")]
+    public void LiveProgressTakesPrecedenceOverAnEarlierStop(bool running, bool stopping, bool approval, string expected)
+    {
+        var plan = new TaskPlan(["Read", "Build"], 1);
+
+        var progress = TaskProgress.Create(plan, running, stopping, approval, "OutputLimit")!;
+
+        Assert.Equal(expected, progress.Status);
+    }
+
+    [Fact]
+    public void DirectAnswersLeaveNoTaskPanel()
+    {
+        Assert.Null(TaskProgress.Create(null, false, false, false, "Completed"));
+
+        Assert.Null(TaskProgress.Create(new TaskPlan([]), false, false, false, "Completed"));
     }
 
     [Theory]

@@ -141,8 +141,8 @@ public sealed class CheckContinuationTests : IDisposable, IChatRuntime
 
         if (++_sessions > 1)
         {
-            responses = [new(Call: new("create_plan", """{"steps":["Verify"]}""")),
-                new(Call: new("run_command", """{"command":"exit 0"}""")), new(Call: new("complete_step")), new("Verified")];
+            responses = [new(Call: new("create_plan", """{"steps":["run_command exit 0"]}""")),
+                new(Call: new("run_command", """{"command":"exit 0"}""")), new("Verified")];
         }
 
         var host = new ChatAgentHost(Home, gate, () => new RecordedResponses(responses));

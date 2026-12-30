@@ -90,6 +90,8 @@ public static class ChatOutcome
             "RepeatedAction" => "Stopped a repeated action.",
             "Cancelled" => "Cancelled.",
             "TimeLimit" => "The run timed out.",
+            "OutputLimit" => "The model reached its reply limit. Earlier steps may have run. " +
+                "Check progress before asking for a smaller next step.",
             _ => "Run stopped. " + status
         };
 
