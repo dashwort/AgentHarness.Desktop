@@ -81,6 +81,7 @@ public record ChatConversation(string Id, string Title, string Workspace, string
             {
                 Files = message.Files?.ToArray(),
                 SessionId = null,
+                CanResume = false,
                 SessionRevision = null,
                 PendingOperationId = null
             }).ToArray()

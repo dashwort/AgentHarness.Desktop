@@ -22,11 +22,29 @@ public static class ChatProgress
         return text;
     }
 
+    internal static bool CanResume(ChatConversation chat, int index)
+    {
+        bool latest = index > 0 && index == chat.Messages.Length - 1;
+
+        if (!latest || chat.Messages[index - 1].Role != ChatRole.User)
+        {
+            return false;
+        }
+
+        var reply = chat.Messages[index];
+
+        bool allowed = reply.Role == ChatRole.Assistant && CanResume(reply);
+
+        return allowed;
+    }
+
     internal static bool CanResume(ChatMessage message)
     {
-        bool stopped = message.Status is "Cancelled" or ChatMessage.Interrupted;
+        bool stopped = message.CanResume || message.Status == ChatMessage.Interrupted;
 
-        bool resumable = stopped && message.SessionId != null && message.PendingOperationId == null;
+        bool hasSession = message.SessionId != null && message.PendingOperationId == null;
+
+        bool resumable = stopped && message.Status != "Running" && hasSession;
 
         return resumable;
     }

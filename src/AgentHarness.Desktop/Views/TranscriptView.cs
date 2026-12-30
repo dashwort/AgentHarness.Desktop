@@ -125,7 +125,8 @@ internal sealed class TranscriptView(MainWindow window, WorkspaceViewModel state
                 message = run.Message!;
             }
 
-            var card = new MessageCard(message, index, messages.MessageAction, drafts.Draft(chat.Id).Expanded, drafts.MarkUiChanged, stream, chat.Options.Progress);
+            var card = new MessageCard(message, index, messages.MessageAction, drafts.Draft(chat.Id).Expanded, drafts.MarkUiChanged,
+                stream ? chat.Options.Progress : null, ChatProgress.CanResume(chat, index));
 
             window.MessagesPanel.Children.Add(card);
 

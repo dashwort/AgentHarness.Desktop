@@ -268,17 +268,12 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
     private async Task ResumeAsync(ChatConversation chat, int index)
     {
-        if (index != chat.Messages.Length - 1 || !await connections.CanSendAsync(chat))
+        if (!ChatProgress.CanResume(chat, index) || !await connections.CanSendAsync(chat))
         {
             return;
         }
 
         var response = chat.Messages[index];
-
-        if (!ChatProgress.CanResume(response) || chat.Messages[index - 1].Role != ChatRole.User)
-        {
-            return;
-        }
 
         if (!await ConfirmReviewAsync(chat, response))
         {

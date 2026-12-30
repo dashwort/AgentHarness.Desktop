@@ -2,6 +2,8 @@
 
 AgentHarness Studio is a Windows x64 chat application built with WinUI 3. See [setup and controls](docs/desktop.md) for usage and configuration.
 
+Start a message with `/check dotnet test` on its own line to require the check. If the latest reply has a missing or failed check, review it and select **Resume** to continue that run. Project mode asks for a fresh decision for each command.
+
 ## Build and test
 
 Use the .NET SDK specified in `global.json`. Configure the GitHub Packages source in `NuGet.Config` with access to the package feed, then run:

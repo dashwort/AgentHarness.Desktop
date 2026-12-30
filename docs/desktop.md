@@ -34,11 +34,11 @@ To require evidence for specific commands, start a message with one or more chec
 Make the requested changes and verify the result.
 ```
 
-Each check still needs the usual permissions. Studio lists outstanding checks when a run stops. A successful check must be repeated after a later edit. Tool work without declared checks is labelled **Unverified**.
+Each check still needs the usual permissions. Studio lists outstanding checks when a run stops. A pass requires matching project inputs before and after each command and at completion. Rerun all checks after editing, including when the check itself changes files. Unreadable or unstable project inputs can leave the result **Partial**. Verification excludes repository metadata, `.vs`, `bin`, `obj` and `node_modules` directories. Tool work without declared checks is labelled **Unverified**.
 
 The **Plan** checkbox shows or hides it. Hiding the checklist keeps the same execution rules. A check mark means the agent marked an item complete. Use the command output and final answer to judge what it verified.
 
-The agent can inspect the workspace before it creates a plan. Creating the checklist activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can add one round of missing work or report what remains blocked. Each Project command still needs fresh approval.
+The agent can inspect the workspace before it creates a plan. Creating the checklist activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can add one round of missing work or report what remains blocked. Final review can still run exact outstanding checks after the checklist reaches 20 steps or uses its amendment. Each Project command still needs fresh approval, including after resume.
 
 ### Interrupted work
 
@@ -46,9 +46,11 @@ Select the progress line on a stopped reply to review recorded actions. Studio i
 
 The reply shows a selectable session ID, checkpoint revision and any pending operation ID. If an action has an unknown result, inspect the workspace and any running processes. Studio hides **Resume** for known pending operations. It never marks them successful or sends a recovery decision automatically. For explicit recovery, inspect the same session in the runtime CLI first. Use the current revision, the matching operation ID when required and a new decision ID. Reuse a decision ID only when resending the exact same decision.
 
-**Resume** continues an interrupted or cancelled session after confirmation. It preserves the checklist, previous evidence and blocked work. **Retry** starts a separate conversation and may repeat changes. When review is required, inspect the workspace before choosing **I reviewed it**. Cancelling leaves the chat and draft untouched. A failed turn requiring review never puts its original request back into the composer.
+**Resume** appears only when the last message is an eligible assistant reply to a user turn. After confirmation it continues an interrupted or cancelled run or a run with missing or failed checks. It preserves the checklist, earlier evidence and cumulative budgets. All declared commands need fresh results. An unresolved refusal needs an explicit operator decision first. **Retry** starts a separate conversation and may repeat changes. When review is required, inspect the workspace before choosing **I reviewed it**. Cancelling leaves the chat and draft untouched. A failed turn requiring review never puts its original request back into the composer.
 
-Conversation files and separate runtime session traces live under `%LOCALAPPDATA%\AgentHarness\Studio`. The portable application can be moved without moving that data. Deleting a conversation leaves its runtime traces in place.
+Conversation files and separate runtime session traces live under `%LOCALAPPDATA%\AgentHarness\Studio`. The portable application can be moved without moving that data. Deleting a conversation leaves its runtime traces in place. Each submitted turn has a private `runs\<id>` folder. Resume reopens it. Keep `checkpoint.json` and `history.jsonl` together in that folder. The checkpoint holds the plan and selects which history entries are committed. A trace or extra log line alone cannot establish that a pending tool completed. Private task notes are kept until closure. Project files still live in the selected workspace.
+
+If another cooperating run is writing the same folder, a parent or a child folder, the run can stop with `WorkspaceBusy` before executing the conflicting action. Resume after the other run ends. Use separate worktrees for simultaneous edits. The lease is shared with the CLI under the same local user account. It cannot prevent changes by external programs.
 
 ## Provider settings
 
@@ -120,11 +122,11 @@ pwsh -File scripts/native-ui-smoke.ps1 -Exe <path-to-AgentHarness.Desktop.exe> -
 
 WinUI controls render presentation state and forward user actions. Workspace view models own selection, drafts, settings, connection checks, approvals and run progress. The chat model references only Domain. StudioAdapters parses tool arguments for approval previews and handles JSON storage. A command without a preview is denied. The composition root supplies these services through constructors.
 
-Studio 0.3.0 uses runtime packages pinned to 0.3.0. The runtime owns outcomes, outstanding checks and the workspace review decision. Studio projects cumulative evidence into the timeline using bounded display labels. Raw request arguments and tool results stay in runtime storage. Live events provide progress only. If no checkpoint is available after an exception, Studio requires review.
+Studio 0.5.0 uses runtime packages pinned to 0.5.0. Only `agentharness-run-v4` sessions can be resumed. Use the matching previous build for older runs. The runtime owns outcomes, outstanding checks and the workspace review decision. Studio projects cumulative evidence into the timeline using bounded display labels. Raw request arguments and tool results stay in runtime storage. Live events provide progress only. If no checkpoint is available after an exception, Studio requires review.
 
 Release tests bind each project's compiler inputs and inspect its assembly references. AHS001 rejects direct construction of runners and runtime adapters. AHS002 restricts runtime calls to the hosting adapters. AHS003 rejects local outcome decisions and review flags derived from activity text. Keep these checks and their failing examples in `tests/AgentHarness.Enforcement.Tests`. The Windows build includes the WinUI project and generated XAML types.
 
-Keep the previous portable ZIP, matching runtime packages and a backup of the Studio data directory before changing versions. To roll back, close Studio and restore the matching application and data backup together. Preserve newer checkpoints separately. Never replay a pending action from a different version.
+Keep the previous portable ZIP, matching runtime packages and a backup of the Studio data directory before changing versions. To roll back, close Studio and restore the matching application and data backup together. Preserve newer run folders separately. Never replay a pending action from a different version.
 
 ## Validation
 
