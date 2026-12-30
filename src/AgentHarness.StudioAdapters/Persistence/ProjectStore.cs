@@ -31,9 +31,16 @@ internal sealed class ProjectStore(string root) : IProjectStore
     /// <summary>Loads registered projects.</summary>
     public WorkspaceProject[] Load()
     {
-        var projects = LoadCore(false);
+        try
+        {
+            var projects = LoadCore(false);
 
-        return projects;
+            return projects;
+        }
+        catch (Exception error) when (IsInvalidSettings(error))
+        {
+            throw new InvalidDataException("Project settings could not be opened. The original file has been preserved.", error);
+        }
     }
 
     private WorkspaceProject[] LoadCore(bool locked)

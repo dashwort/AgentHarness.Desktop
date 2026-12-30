@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AgentHarness.Chat.Models;
 using AgentHarness.Workspace.Services;
 using AgentHarness.Workspace.WorkspaceState;
@@ -106,9 +105,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
         bool invalid = error switch
         {
             InvalidDataException or IOException => true,
-            UnauthorizedAccessException => true,
-            JsonException or KeyNotFoundException => true,
-            InvalidOperationException or FormatException => true,
+            UnauthorizedAccessException or InvalidOperationException => true,
             _ => false
         };
 
