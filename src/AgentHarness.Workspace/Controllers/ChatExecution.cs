@@ -177,6 +177,7 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
             SessionId = _sessionId,
             SessionRevision = _sessionRevision,
             PendingOperationId = _pendingOperationId,
+            CanResume = _result?.CanResume ?? false,
             RequiresWorkspaceReview = _result?.RequiresWorkspaceReview ?? true,
             Status = status
         };

@@ -162,6 +162,45 @@ public sealed class StudioRaceTests : IDisposable
     }
 
     [Fact]
+    public void MissingCheckRequiresConfirmationToResumeEvenWhenNoChangeWasObserved()
+    {
+        var projects = new ProjectStore(Path.Combine(_root.FullName, "settings"));
+
+        var project = projects.Add(_root.CreateSubdirectory("project").FullName);
+
+        var runtime = new RecordedChatRuntime(Reason.Completed);
+
+        var dialogs = new PausedDialogs();
+
+        dialogs.Decision.SetResult(false);
+
+        var (state, messages) = CreateWorkspace(projects, project, new PausedChatStore(), runtime, dialogs);
+
+        var previous = new ChatMessage(ChatRole.Assistant, "Check outstanding")
+        {
+            SessionId = "saved-session",
+            SessionRevision = 7,
+            CanResume = true,
+            Status = "Partial"
+        };
+
+        state.Library.Put(state.SelectedChat! with
+        {
+            Messages = [new(ChatRole.User, "/check exit 0"), previous]
+        });
+
+        messages.MessageAction("Resume", 1);
+
+        Assert.Contains("saved-session", dialogs.Notice);
+
+        Assert.Contains("revision 7", dialogs.Notice);
+
+        Assert.False(runtime.Started);
+
+        Assert.Equal(previous, state.SelectedChat!.Messages[^1]);
+    }
+
+    [Fact]
     public void PendingOperationCannotResumeAndRetryRequiresExplicitReview()
     {
         var projects = new ProjectStore(Path.Combine(_root.FullName, "settings"));

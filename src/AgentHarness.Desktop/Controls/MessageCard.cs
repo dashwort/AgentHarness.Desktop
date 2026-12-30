@@ -20,7 +20,7 @@ internal sealed class MessageCard : StackPanel
     private readonly Action _changed;
 
     internal MessageCard(ChatMessage message, int index, Action<string, int> action, HashSet<string> expanded, Action changed,
-        bool streaming = false, ProgressDetail detail = ProgressDetail.Standard)
+        ProgressDetail? streamingDetail, bool canResume)
     {
         _expanded = expanded;
 
@@ -36,7 +36,7 @@ internal sealed class MessageCard : StackPanel
 
         Children.Add(_body);
 
-        if (streaming)
+        if (streamingDetail is ProgressDetail detail)
         {
             _progress = new TurnProgress();
 
@@ -49,7 +49,7 @@ internal sealed class MessageCard : StackPanel
             return;
         }
 
-        Render(message);
+        Render(message, canResume);
     }
 
     internal void Update(ChatMessage message, ProgressDetail detail)
@@ -107,7 +107,7 @@ internal sealed class MessageCard : StackPanel
         return row;
     }
 
-    private void Render(ChatMessage message)
+    private void Render(ChatMessage message, bool canResume)
     {
         if (message.Role == ChatRole.User)
         {
@@ -127,7 +127,7 @@ internal sealed class MessageCard : StackPanel
             AddDetails(message);
         }
 
-        Children.Add(Actions(message));
+        Children.Add(Actions(message, canResume));
     }
 
     private void AddProgress(ChatMessage message)
@@ -246,7 +246,7 @@ internal sealed class MessageCard : StackPanel
         return expander;
     }
 
-    private UIElement Actions(ChatMessage message)
+    private UIElement Actions(ChatMessage message, bool canResume)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
 
@@ -256,7 +256,7 @@ internal sealed class MessageCard : StackPanel
 
         row.Children.Add(Ui.ActionButton(DesktopText.Get(action), () => _action(action, _index)));
 
-        if (ChatProgress.CanResume(message))
+        if (canResume)
         {
             row.Children.Add(Ui.ActionButton("Resume", () => _action("Resume", _index)));
         }

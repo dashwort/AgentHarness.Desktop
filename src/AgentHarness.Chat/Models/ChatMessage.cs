@@ -95,6 +95,12 @@ public record ChatMessage(ChatRole Role, string Text, string[]? Files = null)
         get; init;
     }
 
+    /// <summary>Gets the runtime's decision on explicit continuation of this session.</summary>
+    public bool CanResume
+    {
+        get; init;
+    }
+
     /// <summary>Gets the inspected session revision, distinct from the conversation's storage revision.</summary>
     public long? SessionRevision
     {
