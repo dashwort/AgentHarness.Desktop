@@ -273,7 +273,7 @@ internal sealed class ConversationViewModel(WorkspaceViewModel state, IProjectSt
 
         state.Selected = null;
 
-        var next = state.Library.All.FirstOrDefault();
+        var next = state.Library.All.FirstOrDefault(c => state.FindProject(c.Workspace) != null);
 
         if (next == null)
         {

@@ -29,24 +29,52 @@ internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings sett
             return null;
         }
 
-        var dialog = Create("Choose project scope", Ui.Text(folder + "\n\nA new folder keeps generated files separate. Using the selected folder gives the agent access to its contents under the project permissions.", 14), "Create separate folder");
+        var name = new TextBox { Header = "New subfolder name", PlaceholderText = "My project", MaxLength = 100 };
 
-        dialog.SecondaryButtonText = "Use selected folder";
+        var panel = new StackPanel { Spacing = 12 };
+
+        panel.Children.Add(Ui.Text(folder, 14));
+
+        panel.Children.Add(Ui.Text("Open this folder with its existing files, or create an empty folder inside it.", 14));
+
+        panel.Children.Add(name);
+
+        var dialog = Create("New project", panel, "Create subfolder");
+
+        dialog.IsPrimaryButtonEnabled = false;
+
+        name.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = ValidName(name.Text);
+
+        dialog.SecondaryButtonText = "Open selected folder";
 
         var choice = await dialog.ShowAsync();
 
         if (choice == ContentDialogResult.Primary)
         {
-            string name = "AgentHarness-" + Guid.NewGuid().ToString("N")[..8];
+            string path = Path.Combine(folder, name.Text.Trim());
 
-            var project = Directory.CreateDirectory(Path.Combine(folder, name));
+            if (Path.Exists(path))
+            {
+                throw new IOException("This folder already exists. Open it instead.");
+            }
 
-            return project.FullName;
+            Directory.CreateDirectory(path);
+
+            return path;
         }
 
         string? selected = choice == ContentDialogResult.Secondary ? folder : null;
 
         return selected;
+    }
+
+    private static bool ValidName(string value)
+    {
+        string name = value.Trim();
+
+        bool valid = name.Length > 0 && !name.EndsWith('.') && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+        return valid;
     }
 
     public async Task<string?> FolderAsync()
@@ -97,9 +125,16 @@ internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings sett
 
     public async Task<string?> RenameAsync(string title)
     {
+        var value = await RenameItemAsync(title, DesktopText.Get("RenameConversation"));
+
+        return value;
+    }
+
+    internal async Task<string?> RenameItemAsync(string title, string heading)
+    {
         var input = new TextBox { Text = title, MaxLength = 100 };
 
-        var dialog = Create(DesktopText.Get("RenameConversation"), input, DesktopText.Get("Save"));
+        var dialog = Create(heading, input, DesktopText.Get("Save"));
 
         var result = await dialog.ShowAsync();
 

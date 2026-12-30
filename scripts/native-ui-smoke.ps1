@@ -96,6 +96,8 @@ $started = $false
 try {
     $started = $process.Start()
     if (!$started) { throw 'Process did not start.' }
+    $null = Wait-Control 'Archived'
+    Invoke-Control 'New chat'
     $null = Wait-Control 'Toggle conversations'
     Open-NavigationIfHidden
     $process.Refresh()

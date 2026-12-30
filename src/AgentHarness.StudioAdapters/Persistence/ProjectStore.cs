@@ -224,6 +224,13 @@ internal sealed class ProjectStore(string root) : IProjectStore
             throw new InvalidOperationException("Project permissions changed. Review them before updating.");
         }
 
+        var saved = projects[index];
+
+        if (saved.DisplayName != expected.DisplayName || saved.Pinned != expected.Pinned || saved.Archived != expected.Archived)
+        {
+            throw new InvalidOperationException("Project details changed. Reload before updating.");
+        }
+
         projects[index] = project;
 
         Save(projects);
