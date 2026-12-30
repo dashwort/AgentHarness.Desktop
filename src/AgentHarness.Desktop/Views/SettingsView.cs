@@ -13,6 +13,15 @@ internal sealed class SettingsView : StackPanel
 
     private bool _loading;
 
+    private readonly StackPanel _details = new() { Spacing = 10 };
+    private readonly StackPanel _choice = new() { Spacing = 10 };
+    private readonly Button _back = new() { Content = "Edit details" };
+    private ContentDialog? _dialog;
+    private readonly int _page;
+    private readonly int _index;
+    private bool _dirty;
+    private bool _discard;
+
     private readonly ComboBox _saved = new() { Header = "Connection", HorizontalAlignment = HorizontalAlignment.Stretch };
 
     private readonly TextBox _name = new() { Header = "Connection name" };
@@ -23,11 +32,7 @@ internal sealed class SettingsView : StackPanel
 
     private readonly ComboBox _model = new() { Header = "Model", HorizontalAlignment = HorizontalAlignment.Stretch, IsTextSearchEnabled = true };
 
-    private readonly TextBox _tag = new() { Header = "Ollama model tag", PlaceholderText = "Enter a tag from the Ollama library" };
-
     private readonly CheckBox _default = new() { Content = "Make default for new chats" };
-
-    private readonly Button _pull = new() { Content = "Download model" };
 
     private readonly Button _refresh = new() { Content = "Test connection" };
 
@@ -48,9 +53,13 @@ internal sealed class SettingsView : StackPanel
     private readonly ToggleSwitch _think = new() { Header = DesktopText.Get("RequestModelReasoning"), OnContent = DesktopText.Get("On"), OffContent = DesktopText.Get("Off") };
     private readonly TextBlock _error = Ui.Text("", 12, true);
 
-    internal SettingsView(SettingsViewModel state)
+    internal SettingsView(SettingsViewModel state, int index = -1, int page = 0)
     {
         _state = state;
+
+        _page = page;
+
+        _index = index;
 
         Spacing = 10;
 
@@ -59,8 +68,6 @@ internal sealed class SettingsView : StackPanel
         var options = state.Options;
 
         state.StatusChanged += message => _status.Text = message;
-
-        state.DownloadLabelChanged += text => _pull.Content = text;
 
         state.ModelsChanged += ShowModels;
 
@@ -75,6 +82,8 @@ internal sealed class SettingsView : StackPanel
         Layout();
 
         Populate(options.Connection);
+
+        _dirty = false;
     }
 
     private void BindInputs()
@@ -89,6 +98,11 @@ internal sealed class SettingsView : StackPanel
         {
             _key.Password = "";
 
+            if (!_loading && _endpoint.Text != _state.Profile.Endpoint)
+            {
+                _environment.Text = "";
+            }
+
             Invalidate();
 
             if (_endpoint.Text != _state.Profile.Endpoint)
@@ -101,11 +115,18 @@ internal sealed class SettingsView : StackPanel
 
         _environment.TextChanged += (_, _) => Invalidate();
 
-        _tag.TextChanged += (_, _) => _state.ResetDownload();
-
         _refresh.Click += async (_, _) => await DiscoverAsync();
 
-        _pull.Click += async (_, _) => await DiscoverAsync(true);
+        _back.Click += (_, _) => ShowDetails();
+
+        _model.SelectionChanged += (_, _) => UpdateSave();
+
+        _name.TextChanged += (_, _) => _dirty = true;
+
+        _default.Click += (_, _) => _dirty = true;
+
+        _think.Toggled += (_, _) => _dirty = true;
+
     }
 
     private void ShowModels(string[] names, string? selected)
@@ -115,59 +136,70 @@ internal sealed class SettingsView : StackPanel
         _model.SelectedItem = selected;
 
         _refresh.Content = "Refresh models";
+
+        if (_state.Manage && names.Length > 0)
+        {
+            _details.Visibility = Visibility.Collapsed;
+
+            _choice.Visibility = Visibility.Visible;
+
+            _back.Visibility = Visibility.Visible;
+
+            _dirty = true;
+        }
+
+        UpdateSave();
     }
 
     private void Layout()
     {
         if (_state.Manage)
         {
-            var open = new Button { Content = "Open settings file" };
+            _details.Children.Add(Ui.Text("1 of 2 · Test your provider before choosing a model.", 13, true));
 
-            open.Click += (_, _) => OpenFile();
+            _details.Children.Add(_provider);
 
-            Children.Add(open);
+            _details.Children.Add(_name);
+
+            _details.Children.Add(_endpoint);
+
+            _details.Children.Add(_key);
+
+            _details.Children.Add(_environment);
+
+            _choice.Children.Add(Ui.Text("2 of 2 · Choose a model and save.", 13, true));
+
+            _choice.Children.Add(_back);
+
+            _choice.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _details.Children.Add(_saved);
         }
 
-        Children.Add(_saved);
+        _details.Children.Add(_refresh);
 
-        Children.Add(_error);
-
-        Children.Add(_refresh);
+        Children.Add(_details);
 
         Children.Add(_status);
 
-        Children.Add(_model);
+        _choice.Children.Add(_model);
 
-        if (_state.Manage)
-        {
-            Children.Add(_provider);
+        _choice.Children.Add(_default);
 
-            Children.Add(_name);
+        Children.Add(_choice);
 
-            Children.Add(_endpoint);
-
-            Children.Add(_key);
-
-            Children.Add(_environment);
-        }
-
-        Children.Add(_default);
-
-        Children.Add(_tag);
-
-        Children.Add(_pull);
-
-        Children.Add(_library);
+        Children.Add(_error);
 
         var advanced = new StackPanel { Spacing = 8 };
 
-        advanced.Children.Add(_window);
+        foreach (var number in new[] { _window, _budget, _commandMinutes, _runMinutes })
+        {
+            number.ValueChanged += (_, _) => _dirty = true;
 
-        advanced.Children.Add(_budget);
-
-        advanced.Children.Add(_commandMinutes);
-
-        advanced.Children.Add(_runMinutes);
+            advanced.Children.Add(number);
+        }
 
         if (_state.Manage)
         {
@@ -176,52 +208,23 @@ internal sealed class SettingsView : StackPanel
             advanced.Children.Add(_think);
         }
 
-        Children.Add(new Expander { Header = "Run settings", Content = advanced });
-
-        if (_state.Manage)
-        {
-            AddFileActions();
-        }
+        _choice.Children.Add(new Expander { Header = "Run settings", Content = advanced, IsExpanded = _page == 2 });
     }
 
-    private readonly HyperlinkButton _library = new() { Content = "Browse Ollama library", NavigateUri = new Uri("https://ollama.com/library") };
-
-    private void AddFileActions()
+    private void ShowDetails()
     {
-        var reload = new Button { Content = "Reload" };
+        _choice.Visibility = Visibility.Collapsed;
 
-        reload.Click += (_, _) => Reload();
+        _details.Visibility = Visibility.Visible;
 
-        Children.Add(reload);
+        Invalidate();
     }
 
-    private async void OpenFile()
+    private void UpdateSave()
     {
-        try
+        if (_dialog != null)
         {
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(_state.EnsureFile());
-
-            await Windows.System.Launcher.LaunchFileAsync(file);
-        }
-        catch (Exception error)
-        {
-            _error.Text = error.Message;
-        }
-    }
-
-    private void Reload()
-    {
-        try
-        {
-            _state.Reload();
-
-            _error.Text = "";
-
-            Populate(_state.Default.Name);
-        }
-        catch (Exception error)
-        {
-            _error.Text = "Check appsettings.json. " + error.Message;
+            _dialog.IsPrimaryButtonEnabled = _state.CanSave(_model.SelectedItem as string ?? "");
         }
     }
 
@@ -235,14 +238,31 @@ internal sealed class SettingsView : StackPanel
 
         var choices = profiles.Select(p => p.Name).ToList();
 
-        if (_state.Manage)
-        {
-            choices.Add("+ Add provider");
-        }
-
         _saved.ItemsSource = choices;
 
         _saved.SelectedItem = current.Name;
+
+        if (_state.Manage && _index < 0)
+        {
+            _loading = false;
+
+            _provider.SelectedIndex = 0;
+
+            return;
+        }
+
+        if (_state.Manage)
+        {
+            _saved.SelectedIndex = _index;
+
+            _name.IsReadOnly = true;
+
+            _provider.IsEnabled = false;
+
+            _default.IsChecked = profiles[_index].Name == _state.Default.Name;
+
+            _default.IsEnabled = _default.IsChecked != true;
+        }
 
         _loading = false;
 
@@ -256,19 +276,6 @@ internal sealed class SettingsView : StackPanel
             return;
         }
 
-        if (_saved.SelectedIndex == _state.Profiles.Length)
-        {
-            _provider.SelectedIndex = -1;
-
-            _provider.SelectedIndex = 0;
-
-            _name.Text = "New connection";
-
-            _default.IsChecked = string.IsNullOrEmpty(_state.Default.Model);
-
-            return;
-        }
-
         var profile = _state.Profiles[_saved.SelectedIndex];
 
         _loading = true;
@@ -279,7 +286,10 @@ internal sealed class SettingsView : StackPanel
 
         Fill(profile);
 
-        _ = DiscoverAsync();
+        if (!_state.Manage || _page != 0)
+        {
+            _ = DiscoverAsync();
+        }
     }
 
     private void ChangePreset()
@@ -293,14 +303,13 @@ internal sealed class SettingsView : StackPanel
 
         Fill(template);
 
-        if (_state.Profiles.Any(p => p.Name == template.Name))
-        {
-            _name.Text += " 2";
-        }
+        _name.Text = _state.SuggestName(template.Name);
     }
 
     private void Fill(ConnectionProfile profile)
     {
+        _loading = true;
+
         _state.Select(profile);
 
         profile = _state.Profile;
@@ -323,6 +332,8 @@ internal sealed class SettingsView : StackPanel
 
         _environment.Text = profile.EnvironmentKey ?? "";
 
+        _loading = false;
+
         bool hasKey = profile.Credential != null;
 
         _key.PlaceholderText = hasKey ? "Key saved · enter a replacement" : "Enter a key or use the variable below";
@@ -336,21 +347,16 @@ internal sealed class SettingsView : StackPanel
 
         _model.ItemsSource = null;
 
+        _dirty = true;
+
+        UpdateSave();
+
         _refresh.Content = "Test connection";
 
         _error.Text = "";
 
         _status.Text = "Test the connection to list models.";
 
-        bool install = _state.CanDownload(_endpoint.Text);
-
-        var visible = install ? Visibility.Visible : Visibility.Collapsed;
-
-        _tag.Visibility = visible;
-
-        _pull.Visibility = visible;
-
-        _library.Visibility = visible;
     }
 
     private void Capture()
@@ -368,21 +374,18 @@ internal sealed class SettingsView : StackPanel
             TokenBudget = (int)_budget.Value
         };
 
-        _state.Update(input, _key.Password, _default.IsChecked == true, _saved.SelectedIndex);
+        int index = _state.Manage ? _index : _saved.SelectedIndex;
+
+        _state.Update(input, _key.Password, _default.IsChecked == true, index);
     }
 
-    private async Task DiscoverAsync(bool download = false)
+    private async Task DiscoverAsync()
     {
         try
         {
             Capture();
 
-            if (download)
-            {
-                await _state.DownloadAsync(_tag.Text.Trim());
-
-                return;
-            }
+            _state.ValidateDraft();
 
             Invalidate();
 
@@ -396,6 +399,24 @@ internal sealed class SettingsView : StackPanel
 
     internal void BindValidation(ContentDialog dialog)
     {
+        _dialog = dialog;
+
+        UpdateSave();
+
+        dialog.CloseButtonClick += (_, args) =>
+        {
+            if (_state.Manage && _dirty && !_discard)
+            {
+                args.Cancel = true;
+
+                _discard = true;
+
+                dialog.CloseButtonText = "Discard changes";
+
+                _error.Text = "Changes have not been saved. Choose Discard changes to leave.";
+            }
+        };
+
         dialog.Closed += (_, _) => _state.Invalidate();
 
         dialog.PrimaryButtonClick += (_, args) =>

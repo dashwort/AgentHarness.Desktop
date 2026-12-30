@@ -13,6 +13,10 @@ dotnet restore
 dotnet test -c Release --no-restore
 ```
 
+## Install
+
+Get **AgentHarness-Setup.exe** from [Releases](https://github.com/dashwort/AgentHarness.Desktop/releases). Open **Settings → Updates** to choose Stable or Dev. See [installation and updates](docs/desktop.md#installation-and-updates) for signing details and promotion.
+
 ## Package
 
 Run `./scripts/publish-desktop.ps1` to build the portable ZIP. Verify the archive and its SHA-256 sidecar with `./scripts/verify-desktop-package.ps1 -Archive <path-to-zip>`.

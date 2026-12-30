@@ -41,6 +41,8 @@ public sealed partial class MainWindow : Window
 
         StartupLog.Mark("Titlebar set");
 
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Studio.ico"));
+
         AppWindow.Resize(new SizeInt32(1440, 900));
 
         Root.RequestedTheme = ElementTheme.Dark;

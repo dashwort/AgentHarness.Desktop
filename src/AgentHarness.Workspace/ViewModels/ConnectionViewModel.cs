@@ -309,13 +309,6 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
     private static (string, string) Missing(ProviderChoice profile, string saved, string[] names)
     {
-        if (names.Length == 0 && profile.Provider == "ollama" && profile.IsLocal)
-        {
-            var download = ("Ollama has no chat models. Download a model to begin.", "Download model");
-
-            return download;
-        }
-
         if (saved.Length > 0)
         {
             var notice = ($"{saved} is unavailable on {profile.Name}. Choose a replacement.", "Choose another model");

@@ -55,11 +55,6 @@ internal sealed class ConnectionSettings(ProviderSettings store, HttpClient clie
         return names;
     }
 
-    public async Task DownloadAsync(ConnectionProfile profile, string tag, IProgress<string> progress, CancellationToken token)
-    {
-        await OllamaDownload.PullAsync(client, ToProvider(profile), tag, progress, token);
-    }
-
     public void Save(ConnectionProfile draft, string key, bool makeDefault)
     {
         var profile = ToProvider(draft);

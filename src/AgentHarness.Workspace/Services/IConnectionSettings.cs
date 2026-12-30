@@ -27,8 +27,6 @@ internal interface IConnectionSettings
 
     Task<string[]> DiscoverAsync(ConnectionProfile profile, string key, CancellationToken token);
 
-    Task DownloadAsync(ConnectionProfile profile, string tag, IProgress<string> progress, CancellationToken token);
-
     void Save(ConnectionProfile draft, string key, bool makeDefault);
 
     string Describe(Exception error, string name);
