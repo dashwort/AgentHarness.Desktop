@@ -8,6 +8,11 @@ namespace AgentHarness.Tests.Chat;
 
 internal sealed class RecordedChatRuntime(Reason? stop) : IChatRuntime, IChatSession
 {
+    internal TaskCompletionSource? Pause
+    {
+        get; init;
+    }
+
     internal bool DispatchTool
     {
         get; init;
@@ -42,6 +47,11 @@ internal sealed class RecordedChatRuntime(Reason? stop) : IChatRuntime, IChatSes
         IExecutionObserver observer, string sessionId, bool resume, CancellationToken token)
     {
         Started = true;
+
+        if (Pause != null)
+        {
+            await Pause.Task.WaitAsync(token);
+        }
 
         if (DispatchTool)
         {

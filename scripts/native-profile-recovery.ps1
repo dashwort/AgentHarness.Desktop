@@ -100,13 +100,13 @@ try {
     Invoke-Control 'Cancel'
     Start-Sleep -Milliseconds 500
     Invoke-Control 'Permissions'
-    $null = Wait-Control 'Full access · host permissions'
-    if (Find-Control '✓  Full access · host permissions') { throw 'Host access was granted.' }
-    Invoke-Control 'Project · disable host commands'
+    $null = Wait-Control 'Full access'
+    if (Find-Control ([char]0x2713 + '  Full access')) { throw 'Host access was granted.' }
+    Invoke-Control ([char]0x2713 + '  Project')
     Start-Sleep -Milliseconds 500
     Invoke-Control 'Tools'
-    $null = Wait-Control 'read_file'
-    if (Find-Control 'run_command') { throw 'Host commands were enabled.' }
+    $null = Wait-Control 'Read file'
+    if (Find-Control 'Run command') { throw 'Host commands were enabled.' }
     Invoke-Control 'Tools'
     Write-Output 'PASS legacy startup, chats, settings, model and restricted tools'
     Stop-Studio

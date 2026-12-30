@@ -1,6 +1,5 @@
 using AgentHarness.Desktop.Views;
 using AgentHarness.Workspace.WorkspaceState;
-using AgentHarness.Domain;
 using AgentHarness.Desktop.Controls;
 using AgentHarness.Desktop.Services;
 using AgentHarness.Desktop.WorkspaceState;
@@ -152,70 +151,7 @@ public sealed partial class MainWindow : Window
 
     private void Permissions_Click(object sender, RoutedEventArgs e)
     {
-        var menu = new MenuFlyout();
-
-        var modes = new[]
-        {
-            (Profile.Project, "Project · host commands need approval"),
-            (Profile.ReadOnly, "Read only"),
-            (Profile.FullAccess, "Full access · host permissions")
-        };
-
-        foreach (var (mode, label) in modes)
-        {
-            string prefix = "";
-
-            bool selected = _workspace!.State.CurrentProject?.Access == mode;
-
-            if (mode == Profile.Project)
-            {
-                selected &= _workspace.State.CurrentProject?.CommandsEnabled == true;
-            }
-
-            if (selected)
-            {
-                prefix = "✓  ";
-            }
-
-            var item = new MenuFlyoutItem { Text = prefix + label };
-
-            item.Click += (_, _) => Run(() => _workspace.Projects.SetAccessAsync(mode));
-
-            menu.Items.Add(item);
-        }
-
-        var workspace = _workspace;
-
-        if (workspace?.State.CurrentProject is { Access: Profile.Project } project)
-        {
-            var noCommands = new MenuFlyoutItem { Text = "Project · disable host commands" };
-
-            noCommands.Click += (_, _) => Run(() => workspace.Projects.SetAccessAsync(Profile.Project, false));
-
-            menu.Items.Add(noCommands);
-
-            AddReviewToggle(menu, project.ReviewFiles);
-        }
-
-        menu.ShowAt(PermissionButton);
-    }
-
-    private void AddReviewToggle(MenuFlyout menu, bool enabled)
-    {
-        var review = new ToggleMenuFlyoutItem
-        {
-            Text = "Review file changes",
-            IsChecked = enabled
-        };
-
-        review.Click += (_, _) => Run(() =>
-        {
-            _workspace!.Projects.SetReviewFiles(review.IsChecked);
-
-            return Task.CompletedTask;
-        });
-
-        menu.Items.Add(review);
+        new PermissionPicker(this, _workspace!).Show();
     }
 
     private void Tools_Click(object sender, RoutedEventArgs e)
@@ -235,7 +171,7 @@ public sealed partial class MainWindow : Window
 
     private void Send_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.Messages.SendOrStopAsync());
+        Run(() => _workspace!.Messages.SendOrStopAsync(true));
     }
 
     private void JumpLatest_Click(object sender, RoutedEventArgs e)
@@ -376,14 +312,26 @@ public sealed partial class MainWindow : Window
 
     private void Composer_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter || IsDown(VirtualKey.Shift))
+        if (e.Key != VirtualKey.Enter)
         {
             return;
         }
 
         e.Handled = true;
 
-        Run(() => _workspace!.Messages.SendOrStopAsync(false));
+        if (e.KeyStatus.WasKeyDown)
+        {
+            return;
+        }
+
+        if (IsDown(VirtualKey.Shift))
+        {
+            _workspace!.Messages.Interrupt();
+
+            return;
+        }
+
+        Run(() => _workspace!.Messages.SendOrStopAsync());
     }
 
     private void Composer_TextChanged(object sender, TextChangedEventArgs e)

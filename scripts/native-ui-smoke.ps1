@@ -61,6 +61,7 @@ function Wait-Control([string] $name) {
 }
 function Invoke-Control([string] $name) {
     $element = Wait-Control $name
+    Write-Verbose "Invoking $name ($($element.Current.ControlType.ProgrammaticName))"
     $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 function Select-Control([string] $name) {
@@ -153,45 +154,45 @@ try {
     Invoke-Control 'New chat'
     $null = Wait-Control 'Message'
     Invoke-Control 'Permissions'
-    Invoke-Control 'Read only'
+    Invoke-Control 'Read-only'
     Start-Sleep -Milliseconds 350
     Invoke-Control 'Tools'
-    foreach ($tool in @('list_directory', 'search_content', 'read_file')) {
+    foreach ($tool in @('List directory', 'Search content', 'Read file')) {
         $null = Wait-Control $tool
     }
-    foreach ($tool in @('write_file','edit_file','run_command','launch_app','execute_code','git_diff')) {
+    foreach ($tool in @('Write file','Edit file','Run command','Launch app','Execute code','Git diff')) {
         if (Find-Control $tool) { throw "Read only exposed $tool." }
     }
     Invoke-Control 'Tools'
     Start-Sleep -Milliseconds 450
     Invoke-Control 'Permissions'
-    Invoke-Control ('Project ' + [char]0xB7 + ' host commands need approval')
+    Invoke-Control 'Project'
     Start-Sleep -Milliseconds 400
     Write-Output 'PASS Read only mode and tool picker'
     if (!$RestrictedRuntime) {
         Invoke-Control 'Permissions'
-        Invoke-Control ('Project ' + [char]0xB7 + ' disable host commands')
+        Invoke-Control 'Disable commands'
         Start-Sleep -Milliseconds 350
         Invoke-Control 'Permissions'
-        Invoke-Control ('Project ' + [char]0xB7 + ' host commands need approval')
+        Invoke-Control 'Enable commands with approval'
         Start-Sleep -Milliseconds 350
         Invoke-Control 'Tools'
-        $null = Wait-Control 'run_command'
-        $null = Wait-Control 'edit_file'
-        if (Find-Control 'launch_app') { throw 'Project exposed launch_app.' }
+        $null = Wait-Control 'Run command'
+        $null = Wait-Control 'Edit file'
+        if (Find-Control 'Launch app') { throw 'Project exposed launch_app.' }
         Invoke-Control 'Tools'
         Start-Sleep -Milliseconds 350
         Invoke-Control 'Permissions'
-        Invoke-Control ('Full access ' + [char]0xB7 + ' host permissions')
+        Invoke-Control 'Full access'
         $null = Wait-Control 'Enable trusted host access?'
         Invoke-Control 'Cancel'
         Start-Sleep -Milliseconds 350
         Invoke-Control 'Permissions'
-        Invoke-Control ('Full access ' + [char]0xB7 + ' host permissions')
+        Invoke-Control 'Full access'
         Invoke-Control 'Enable trusted access'
         Start-Sleep -Milliseconds 350
         Invoke-Control 'Permissions'
-        Invoke-Control ('Project ' + [char]0xB7 + ' host commands need approval')
+        Invoke-Control 'Project'
         Write-Output 'PASS Project mode and command picker'
         Write-Output 'PASS Full access confirmation and return to Project'
     }
@@ -219,7 +220,7 @@ try {
             Invoke-Control 'New chat'
             Start-Sleep -Milliseconds 700
             Invoke-Control 'Permissions'
-            Invoke-Control 'Ask before edits'
+            Invoke-Control 'Review file changes'
             Start-Sleep -Milliseconds 500
             $null = Wait-Control 'Send message'
             $file = Join-Path $workspace 'smoke-check.txt'

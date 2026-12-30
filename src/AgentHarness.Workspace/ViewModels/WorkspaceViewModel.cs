@@ -12,6 +12,10 @@ internal sealed class WorkspaceViewModel(string folder, ChatLibrary library, IPr
 
     internal ChatLibrary Library => library;
 
+    internal List<QueuedMessage> Queue { get; } = [];
+
+    internal HashSet<string> PausedQueues { get; } = [];
+
     internal Dictionary<string, ChatExecution> Runs { get; } = [];
 
     internal string Workspace { get; set; } = folder;

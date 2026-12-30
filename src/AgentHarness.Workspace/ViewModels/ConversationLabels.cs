@@ -51,9 +51,7 @@ internal static class ConversationLabels
 
         if (project.Access != Profile.Project)
         {
-            string access = project.Access.ToString();
-
-            return access;
+            return "Read-only";
         }
 
         string commands = project.CommandsEnabled ? "commands ask" : "commands off";

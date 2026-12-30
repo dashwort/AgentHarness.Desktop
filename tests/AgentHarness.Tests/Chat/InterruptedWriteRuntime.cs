@@ -37,7 +37,7 @@ internal sealed class InterruptedWriteRuntime(string home) : HttpMessageHandler,
 
         string payload = attempt switch
         {
-            1 => """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"create_plan","arguments":{"steps":["Create file"]}}}]},"done":true}""",
+            1 => """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"create_plan","arguments":{"steps":["write_file result.txt"]}}}]},"done":true}""",
             2 => """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"write_file","arguments":{"path":"result.txt","content":"ready"}}}]},"done":true}""",
             _ => throw new InvalidDataException("Synthetic provider failure")
         };

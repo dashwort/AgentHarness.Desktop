@@ -2,13 +2,34 @@ using AgentHarness.Domain;
 
 namespace AgentHarness.Workspace.ViewModels;
 
-internal sealed class ToolPickerViewModel(IReadOnlyList<Tool> tools, string[]? enabled, Action<string[]> save)
+internal sealed class ToolPickerViewModel
 {
-    private HashSet<string> _selected = (enabled ?? tools.Select(tool => tool.Name).ToArray()).ToHashSet(StringComparer.Ordinal);
+    private readonly IReadOnlyList<Tool> _tools;
+    private readonly Action<string[]> _save;
+    private HashSet<string> _selected;
+
+    internal ToolPickerViewModel(IReadOnlyList<Tool> tools, string[]? enabled, Action<string[]> save,
+        Profile access = Profile.ReadOnly, bool commands = false)
+    {
+        bool approved = access == Profile.Project && commands;
+
+        bool allowCommands = access == Profile.FullAccess || approved;
+
+        _tools = tools.Where(tool => tool.Effect switch
+        {
+            ToolEffect.Command => allowCommands,
+            ToolEffect.Write => access != Profile.ReadOnly,
+            _ => true
+        }).ToArray();
+
+        _save = save;
+
+        _selected = (enabled ?? _tools.Select(tool => tool.Name).ToArray()).ToHashSet(StringComparer.Ordinal);
+    }
 
     internal IEnumerable<Tool> Filter(string search)
     {
-        var matches = tools.Where(tool => tool.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+        var matches = _tools.Where(tool => tool.Name.Contains(search.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase)
             || tool.Description.Contains(search, StringComparison.OrdinalIgnoreCase));
 
         return matches;
@@ -25,7 +46,7 @@ internal sealed class ToolPickerViewModel(IReadOnlyList<Tool> tools, string[]? e
     {
         var next = new HashSet<string>(_selected, StringComparer.Ordinal);
 
-        next.UnionWith(tools.Select(tool => tool.Name));
+        next.UnionWith(_tools.Select(tool => tool.Name));
 
         Commit(next);
     }
@@ -37,7 +58,7 @@ internal sealed class ToolPickerViewModel(IReadOnlyList<Tool> tools, string[]? e
 
     internal void Set(string name, bool enabled)
     {
-        if (!tools.Any(tool => tool.Name == name))
+        if (!_tools.Any(tool => tool.Name == name))
         {
             throw new ArgumentException("Unknown tool.", nameof(name));
         }
@@ -58,7 +79,7 @@ internal sealed class ToolPickerViewModel(IReadOnlyList<Tool> tools, string[]? e
 
     private void Commit(HashSet<string> next)
     {
-        save([.. next]);
+        _save([.. next]);
 
         _selected = next;
     }

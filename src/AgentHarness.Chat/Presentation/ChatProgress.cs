@@ -81,27 +81,27 @@ public static class ChatProgress
             _ => message.Status.Split('·')[0].Trim()
         };
 
-        int count = message.Activities.Count(IsStep);
+        int count = message.Activities.Count(IsActivityEvent);
 
-        string steps = count switch
+        string events = count switch
         {
             0 => "",
-            1 => " · 1 step",
-            _ => $" · {count} steps"
+            1 => " · 1 event",
+            _ => $" · {count} events"
         };
 
         if (message.ElapsedSeconds == null)
         {
-            string shortLabel = outcome + steps;
+            string shortLabel = outcome + events;
 
             return shortLabel;
         }
 
-        string label = outcome + " after " + Duration(message) + steps;
+        string label = outcome + " after " + Duration(message) + events;
 
         if (outcome == "Worked")
         {
-            label = outcome + " for " + Duration(message) + steps;
+            label = outcome + " for " + Duration(message) + events;
         }
 
         return label;
@@ -121,7 +121,7 @@ public static class ChatProgress
         return duration;
     }
 
-    private static bool IsStep(ChatActivity item)
+    private static bool IsActivityEvent(ChatActivity item)
     {
         bool live = item.Kind is "model" or "tool" or "retry";
 

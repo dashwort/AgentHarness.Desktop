@@ -65,7 +65,13 @@ public class ChatProgressTests
 
         Assert.Contains("Checking the project", ChatProgress.Details(message));
 
-        Assert.Equal("Worked for 12s · 2 steps", ChatProgress.Finished(message with
+        Assert.Equal("Worked for 12s · 1 event", ChatProgress.Finished(message with
+        {
+            Activities = [message.Activities[0]],
+            Status = "Completed"
+        }));
+
+        Assert.Equal("Worked for 12s · 2 events", ChatProgress.Finished(message with
         {
             Status = "Completed"
         }));

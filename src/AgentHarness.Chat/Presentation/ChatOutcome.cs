@@ -76,9 +76,18 @@ public static class ChatOutcome
 
     internal static string Finish(string status, State? state, IReadOnlyList<ChatActivity> events)
     {
-        bool final = state?.Stop is Reason.Completed or Reason.PlanBlocked || status == "Completed";
+        if (state?.Stop == Reason.ActionDenied)
+        {
+            var denial = state.Evidence.LastOrDefault(item => item.Denied);
 
-        if (final)
+            string detail = denial?.ResultText ?? "The action was denied.";
+
+            return detail;
+        }
+
+        bool final = state?.Stop is Reason.Completed or Reason.PlanBlocked;
+
+        if (final || status == "Completed")
         {
             string text = state?.Answer ?? "";
 
@@ -90,6 +99,8 @@ public static class ChatOutcome
             "RepeatedAction" => "Stopped a repeated action.",
             "Cancelled" => "Cancelled.",
             "TimeLimit" => "The run timed out.",
+            "OutputLimit" => "The model reached its reply limit. Earlier steps may have run. " +
+                "Check progress before asking for a smaller next step.",
             _ => "Run stopped. " + status
         };
 

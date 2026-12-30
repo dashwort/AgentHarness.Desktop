@@ -150,7 +150,9 @@ internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings sett
 
     public async Task<bool> ConfirmAsync(string title, string text, string action)
     {
-        var dialog = Create(title, Ui.Text(text), action);
+        var body = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+
+        var dialog = Create(title, body, action);
 
         var result = await dialog.ShowAsync();
 
@@ -208,6 +210,7 @@ internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings sett
         var dialog = new ContentDialog
         {
             XamlRoot = window.Root.XamlRoot,
+            RequestedTheme = window.Root.ActualTheme,
             Title = title,
             Content = content,
             PrimaryButtonText = action,

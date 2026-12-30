@@ -15,6 +15,68 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
 
     private DateTimeOffset _lastCheckpoint = DateTimeOffset.UtcNow;
 
+    internal async Task SendAsync(ChatConversation source, ChatMessage user, ChatDraftSnapshot? submitted = null)
+    {
+        string title = source.Title;
+
+        if (source.Messages.Length == 0)
+        {
+            title = ConversationLabels.Title(user.Text, user.Files ?? []);
+        }
+
+        var reply = new ChatMessage(ChatRole.Assistant, "")
+        {
+            Status = "Running",
+            ModelLabel = ConversationLabels.ModelName(source, state.Providers)
+        };
+
+        var updated = source with
+        {
+            Title = title,
+            Messages = [.. source.Messages, user, reply]
+        };
+
+        await BeginAsync(source, updated, user, submitted: submitted);
+    }
+
+    internal async Task SendNextAsync(string id)
+    {
+        var next = state.Queue.FirstOrDefault(item => item.Id == id);
+
+        if (next == null || state.Runs.Count > 0)
+        {
+            return;
+        }
+
+        var chat = state.Library.Get(id);
+
+        if (!next.Project.HasSamePermissions(state.FindProject(chat.Workspace)))
+        {
+            state.Report("Permissions changed. Remove and resend the queued message.");
+
+            return;
+        }
+
+        state.PausedQueues.Remove(id);
+
+        state.Queue.Remove(next);
+
+        try
+        {
+            await SendAsync(chat, next.Message);
+        }
+        catch (Exception error)
+        {
+            state.PausedQueues.Add(id);
+
+            state.Queue.Insert(0, next);
+
+            state.Refresh();
+
+            state.Report("Queue paused · " + error.Message);
+        }
+    }
+
     internal async Task BeginAsync(ChatConversation prior, ChatConversation updated, ChatMessage objective, string? resumeId = null,
         ChatDraftSnapshot? submitted = null)
     {
@@ -38,6 +100,11 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
 
         var execution = new ChatExecution(runtime, dispatch,
             () => state.NotifyRunChanged(id), state.Providers);
+
+        if (!state.Queue.Any(item => item.Id == id))
+        {
+            state.PausedQueues.Remove(id);
+        }
 
         state.Runs[id] = execution;
 
@@ -153,6 +220,8 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
 
     private async Task FinishAsync(string id, ChatExecution run, Task<string> completion)
     {
+        bool advance = false;
+
         try
         {
             var status = await completion;
@@ -179,6 +248,10 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
             });
 
             await state.Library.SaveAsync(id);
+
+            bool completed = status is "Completed" or "Verified" or "Unverified";
+
+            advance = completed && !messages[^1].RequiresWorkspaceReview;
         }
         catch (Exception error)
         {
@@ -186,18 +259,35 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
         }
         finally
         {
-            state.Runs.Remove(id);
+            EndRun(id, run, advance);
+        }
 
-            run.Dispose();
+        if (advance && !state.PausedQueues.Contains(id))
+        {
+            await SendNextAsync(id);
+        }
+    }
 
-            _finishing.Remove(id);
+    private void EndRun(string id, ChatExecution run, bool advance)
+    {
+        bool pause = !advance || run.IsStopping;
 
-            state.RefreshList();
+        if (pause && state.Queue.Any(item => item.Id == id))
+        {
+            state.PausedQueues.Add(id);
+        }
 
-            if (state.Selected == id)
-            {
-                state.Refresh();
-            }
+        state.Runs.Remove(id);
+
+        run.Dispose();
+
+        _finishing.Remove(id);
+
+        state.RefreshList();
+
+        if (state.Selected == id)
+        {
+            state.Refresh();
         }
     }
 

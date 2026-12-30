@@ -27,7 +27,7 @@ internal sealed class TurnHandler(bool write, bool direct = false) : HttpMessage
         {
             message = Tool(BuiltinToolNames.CreatePlan, new
             {
-                steps = new[] { "Complete request" }
+                steps = new[] { write ? "write_file approved.txt" : "list_directory ." }
             });
         }
         else if (write && step == 1)
@@ -38,9 +38,12 @@ internal sealed class TurnHandler(bool write, bool direct = false) : HttpMessage
                 content = "OK"
             });
         }
-        else if (step == (write ? 2 : 1))
+        else if (step == 1)
         {
-            message = Tool(BuiltinToolNames.CompleteStep, new object());
+            message = Tool(BuiltinToolNames.ListDirectory, new
+            {
+                path = "."
+            });
         }
 
         var result = Reply(message);

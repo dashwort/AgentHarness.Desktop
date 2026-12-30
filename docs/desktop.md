@@ -10,7 +10,7 @@ Run `AgentHarness.Desktop.exe` after extracting the complete ZIP. Studio opens a
 - Open **Settings → Providers** to manage named connections. Select **+ Add provider**, choose a service, enter an API key or environment variable name, and select **Test connection**. Pick a model from the returned list and select **Save**.
 - Open the model menu beside the message box. **Reasoning effort** applies to the next message. The menu shows supported levels for known models and Automatic for others. **Choose model** opens connection settings. **Make default for new chats** sets the choice for future chats. Confirm before sharing prior messages with another connection.
 - For an unreachable server, click **Open Settings**. Start Ollama if needed, check the address and test again. To install a model locally, enter a tag and confirm the download. Cancel and retry to resume. Sending the first message loads the model.
-- Change **Progress detail** during a reply. Compact shows the action and timer. Standard lets you expand earlier steps. Detailed opens the steps and any provider summaries as they arrive. Select the folded line above a finished reply to review it.
+- Change **Progress detail** during a reply. Compact shows the action and timer. Standard lets you expand earlier steps. Detailed opens the steps and any provider summaries as they arrive. Select the folded line above a finished reply to review it. The activity count includes model and tool events. The task plan counts successful operations separately.
 - Open **Run settings** for context and token budget. Older conversations keep their transcript and may need a new connection before sending.
 - Choose **Permissions → Project** to allow project edits and review each host command. The same menu can disable host commands or enable file review. **Full access** requires confirmation and allows host commands without per-command review. On Windows, install PowerShell 7 on PATH to enable `run_command`. Review the folder, shell and command, then choose **Run once** or **Deny**. Approved scripts and their child processes can change files outside the folder and access the network with your Windows permissions. Stop and timeouts attempt to end the attached process tree. Detached programs can keep running.
 - Open **Model and reasoning settings → Choose model → Run settings** to set the command timeout (20 minutes by default) and total run timeout (60 minutes by default). Both take whole minutes from 1 to 1,440. The run clock includes model calls and approval time. The command clock starts after approval. Whichever expires first ends the wait, even during a quiet build.
@@ -24,7 +24,7 @@ Run `AgentHarness.Desktop.exe` after extracting the complete ZIP. Studio opens a
 
 ## Task checklist
 
-Studio can answer ordinary conversation directly. It creates a checklist for tool work.
+Studio can answer questions and use enabled tools directly. The agent can start a checklist for several dependent operations. Creating a checklist never approves an action. To review a proposal before work begins, ask for a draft and tell the agent to wait.
 
 To require evidence for specific commands, start a message with one or more check lines.
 
@@ -34,11 +34,11 @@ To require evidence for specific commands, start a message with one or more chec
 Make the requested changes and verify the result.
 ```
 
-Each check still needs the usual permissions. Studio lists outstanding checks when a run stops. A pass requires matching project inputs before and after each command and at completion. Rerun all checks after editing, including when the check itself changes files. Unreadable or unstable project inputs can leave the result **Partial**. Verification excludes repository metadata, `.vs`, `bin`, `obj` and `node_modules` directories. Tool work without declared checks is labelled **Unverified**.
+Each check still needs the usual permissions. Studio lists outstanding checks when a run stops. A pass requires matching project inputs before and after each command and at completion. Rerun all checks after editing, including when the check itself changes files. Unreadable or unstable project inputs can leave the result **Partial**. Verification excludes repository metadata, `.vs`, `bin`, `obj` and `node_modules` directories. Read-only answers with successful inspections and no checks show **Completed**. Changes or commands without declared checks show **Unverified**.
 
-The **Plan** checkbox shows or hides it. Hiding the checklist keeps the same execution rules. A check mark means the agent marked an item complete. Use the command output and final answer to judge what it verified.
+The **Plan** checkbox shows or hides the checklist. Hiding the checklist keeps the same execution rules. A check mark means the matching tool reported success. Commands also need exit code zero. A stopped run keeps its actual step count. If the model reaches its reply limit, review progress and ask for a smaller next step. Use the command output and final answer to judge what it verified.
 
-The agent can inspect the workspace before it creates a plan. Creating the checklist activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can add one round of missing work or report what remains blocked. Final review can still run exact outstanding checks after the checklist reaches 20 steps or uses its amendment. Each Project command still needs fresh approval, including after resume.
+A checklist covers the work still to do. Creating it activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can read results directly during review, add one round of missing work or report what remains blocked. Final review can still run exact outstanding checks after the checklist reaches 20 steps or uses its amendment. Each Project command still needs fresh approval, including after resume.
 
 ### Interrupted work
 
@@ -122,7 +122,7 @@ pwsh -File scripts/native-ui-smoke.ps1 -Exe <path-to-AgentHarness.Desktop.exe> -
 
 WinUI controls render presentation state and forward user actions. Workspace view models own selection, drafts, settings, connection checks, approvals and run progress. The chat model references only Domain. StudioAdapters parses tool arguments for approval previews and handles JSON storage. A command without a preview is denied. The composition root supplies these services through constructors.
 
-Studio 0.5.0 uses runtime packages pinned to 0.5.0. Only `agentharness-run-v4` sessions can be resumed. Use the matching previous build for older runs. The runtime owns outcomes, outstanding checks and the workspace review decision. Studio projects cumulative evidence into the timeline using bounded display labels. Raw request arguments and tool results stay in runtime storage. Live events provide progress only. If no checkpoint is available after an exception, Studio requires review.
+Studio 0.6.0 uses runtime packages pinned to 0.6.0. Only `agentharness-run-v4` sessions can be resumed. Use the matching previous build for older runs. The runtime owns outcomes, outstanding checks and the workspace review decision. Studio projects cumulative evidence into the timeline using bounded display labels. Raw request arguments and tool results stay in runtime storage. Live events provide progress only. If no checkpoint is available after an exception, Studio requires review.
 
 Release tests bind each project's compiler inputs and inspect its assembly references. AHS001 rejects direct construction of runners and runtime adapters. AHS002 restricts runtime calls to the hosting adapters. AHS003 rejects local outcome decisions and review flags derived from activity text. Keep these checks and their failing examples in `tests/AgentHarness.Enforcement.Tests`. The Windows build includes the WinUI project and generated XAML types.
 
