@@ -21,7 +21,13 @@ $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('AgentHarness-UI-' + [Guid]::N
 $workspace = Join-Path $testRoot 'Workspace'
 $null = New-Item -ItemType Directory -Path $workspace -Force
 $studioFolder = New-Item -ItemType Directory -Path (Join-Path $testRoot 'Studio') -Force
-ConvertTo-Json -InputObject @(@{ Folder = $workspace; Access = 1 }) -Depth 4 |
+$project = @{
+    Folder = $workspace
+    Access = 'Project'
+    CommandsEnabled = $true
+    ReviewFiles = $false
+}
+ConvertTo-Json -InputObject @{ Version = 3; Projects = @($project) } -Depth 4 |
     Set-Content (Join-Path $studioFolder.FullName 'projects.json') -Encoding utf8
 $exePath = (Resolve-Path -LiteralPath $Exe).Path
 $info = New-Object System.Diagnostics.ProcessStartInfo
