@@ -95,6 +95,18 @@ public record ChatMessage(ChatRole Role, string Text, string[]? Files = null)
         get; init;
     }
 
+    /// <summary>Gets the inspected session revision, distinct from the conversation's storage revision.</summary>
+    public long? SessionRevision
+    {
+        get; init;
+    }
+
+    /// <summary>Gets the unresolved runtime operation, if any.</summary>
+    public string? PendingOperationId
+    {
+        get; init;
+    }
+
     /// <summary>Gets the final stop reason.</summary>
     public string? Status
     {

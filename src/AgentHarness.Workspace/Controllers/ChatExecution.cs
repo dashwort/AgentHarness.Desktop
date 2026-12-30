@@ -29,8 +29,8 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
     private string? _answer;
 
     private bool _done;
-    private bool _requiresReview;
-    private volatile bool _toolStarted;
+    private long? _sessionRevision;
+    private string? _pendingOperationId;
     private string? _sessionId;
     private bool _resume;
 
@@ -84,11 +84,6 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
     {
         try
         {
-            if (item.Kind is "tool" or "tool_result" or "tool_error")
-            {
-                _toolStarted = true;
-            }
-
             await _events.PublishAsync(item, _cancel.Token);
         }
         catch (OperationCanceledException) when (_cancel.IsCancellationRequested)
@@ -104,6 +99,15 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
         _sessionId = sessionId;
 
         _resume = resume;
+
+        if (resume && chat.Messages.LastOrDefault(item => item.SessionId == sessionId) is { } prior)
+        {
+            _sessionRevision = prior.SessionRevision;
+
+            _pendingOperationId = prior.PendingOperationId;
+
+            State.Restore(prior);
+        }
 
         _clock.Start();
 
@@ -171,7 +175,9 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
             Activities = [.. State.Activities],
             Plan = State.Plan,
             SessionId = _sessionId,
-            RequiresWorkspaceReview = _requiresReview,
+            SessionRevision = _sessionRevision,
+            PendingOperationId = _pendingOperationId,
+            RequiresWorkspaceReview = _result?.RequiresWorkspaceReview ?? true,
             Status = status
         };
 
@@ -229,6 +235,8 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
         }
         catch (Exception error)
         {
+            _result = _host.InterruptedState;
+
             status = "Failed · " + _providers.Describe(error, chat.Options.Provider);
 
             if (error is OperationCanceledException)
@@ -255,21 +263,22 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
 
         Approval?.TryResolve(false);
 
-        bool failed = _result == null || _result.Stop == Reason.ModelError || _result.Outcome == TaskOutcome.Failed;
+        if (_result != null)
+        {
+            _sessionRevision = _result.Revision;
 
-        bool toolFailure = _toolStarted && failed;
-
-        _requiresReview = toolFailure || _result?.Pending != null || _result?.Stop == Reason.AmbiguousAction;
+            _pendingOperationId = _result.PendingOperation?.Id;
+        }
 
         _answer = State.FinishText(status, _result);
-
-        _result = null;
 
         return status;
     }
 
     public void Dispose()
     {
+        _result = null;
+
         _gate.Requested -= RequestApproval;
 
         _cancel.Dispose();

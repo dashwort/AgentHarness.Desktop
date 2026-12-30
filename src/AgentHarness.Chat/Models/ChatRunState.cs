@@ -94,6 +94,13 @@ public sealed class ChatRunState
     /// <summary>Gets the visible execution timeline.</summary>
     public IReadOnlyList<ChatActivity> Activities => _activities;
 
+    internal void Restore(ChatMessage prior)
+    {
+        _activities.AddRange(prior.Activities.TakeLast(500));
+
+        Plan = prior.Plan;
+    }
+
     /// <summary>Applies a runtime event in order.</summary>
     public void Apply(Event item)
     {
@@ -143,7 +150,12 @@ public sealed class ChatRunState
     /// <summary>Builds the reply from the final result and verified activity for this turn.</summary>
     public string FinishText(string status, State? state)
     {
-        string result = ChatOutcome.Finish(status, state?.Answer ?? "", _activities);
+        if (state != null)
+        {
+            Merge(state);
+        }
+
+        string result = ChatOutcome.Finish(status, state, _activities);
 
         if (state != null)
         {
@@ -151,6 +163,51 @@ public sealed class ChatRunState
         }
 
         return result;
+    }
+
+    private void Merge(State state)
+    {
+        var records = state.Evidence.Where(item => item.OperationId != null)
+            .DistinctBy(item => item.OperationId).Select(Describe).TakeLast(500).ToList();
+
+        if (state.PendingOperation is { } pending)
+        {
+            var started = _activities.LastOrDefault(item => item.OperationId == pending.Id && item.Kind == "tool");
+
+            records.Add(started ?? new ChatActivity("tool", state.Pending?.Name ?? "Pending", DateTimeOffset.UtcNow)
+            {
+                OperationId = pending.Id
+            });
+        }
+
+        var live = _activities.Where(item => item.Kind is not ("tool" or "tool_result" or "tool_error"));
+
+        var merged = live.Concat(records).TakeLast(500).OrderBy(item => item.At).ToList();
+
+        _activities.Clear();
+
+        _activities.AddRange(merged);
+
+        Plan = state.Plan;
+
+        Metrics = state.Metrics;
+    }
+
+    private static ChatActivity Describe(Evidence evidence)
+    {
+        bool success = evidence.Result == ToolResultCode.Success;
+
+        bool file = evidence.Tool is BuiltinToolNames.WriteFile or BuiltinToolNames.EditFile;
+
+        string kind = success ? "tool_result" : "tool_error";
+
+        var activity = new ChatActivity(kind, evidence.Display ?? evidence.Tool, evidence.ObservedAt)
+        {
+            OperationId = evidence.OperationId,
+            FileSaved = file && success && evidence.Effect == ToolEffect.Write
+        };
+
+        return activity;
     }
 
     private void ApplyUsage(Event item)
@@ -197,11 +254,19 @@ public sealed class ChatRunState
             ModelError = item.Detail;
         }
 
+        if (item.OperationId != null)
+        {
+            _activities.RemoveAll(activity => activity.OperationId == item.OperationId);
+        }
+
         if (_activities.Count >= 500)
         {
             _activities.RemoveAt(0);
         }
 
-        _activities.Add(new(item.Kind, item.Display ?? item.Detail, item.At));
+        _activities.Add(new(item.Kind, item.Display ?? item.Detail, item.At)
+        {
+            OperationId = item.OperationId
+        });
     }
 }

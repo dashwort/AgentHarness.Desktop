@@ -11,6 +11,11 @@ namespace AgentHarness.StudioAdapters.Hosting;
 /// <summary>Composes the existing agent runtime for a conversation turn.</summary>
 internal sealed class ChatAgentHost(string home, ApprovalGate approvals, Func<HttpMessageHandler>? handler = null) : IChatSession
 {
+    public State? InterruptedState
+    {
+        get; private set;
+    }
+
     /// <summary>Displays transient shell output outside model context and session storage.</summary>
     public Action<string>? OnCommandOutput
     {
@@ -36,6 +41,8 @@ internal sealed class ChatAgentHost(string home, ApprovalGate approvals, Func<Ht
     public async Task<State> RunSessionAsync(ChatConversation chat, ChatMessage objective, ChatModelOptions options,
         IExecutionObserver observer, string sessionId, bool resume, CancellationToken token = default)
     {
+        InterruptedState = null;
+
         WorkspacePaths.RequireSeparate(chat.Workspace, home);
 
         string id = sessionId;
@@ -53,8 +60,6 @@ internal sealed class ChatAgentHost(string home, ApprovalGate approvals, Func<Ht
 
         await using var session = await new RuntimeFactory(runtime).ComposeAsync(id, model, token, observer);
 
-        var runner = session.Runner;
-
         var request = new Request(id, objective.ToPrompt(), options.CreateLimits())
         {
             Conversation = PriorTurns(chat.Messages),
@@ -62,18 +67,39 @@ internal sealed class ChatAgentHost(string home, ApprovalGate approvals, Func<Ht
             Requirements = [.. RequiredChecks(objective.Text)]
         };
 
-        State result;
-
-        if (resume)
-        {
-            result = await runner.ResumeAsync(id, token);
-        }
-        else
-        {
-            result = await runner.RunAsync(request, token);
-        }
+        var result = await ExecuteAsync(session, request, resume, token);
 
         return result;
+    }
+
+    private async Task<State> ExecuteAsync(RuntimeSession session, Request request, bool resume, CancellationToken token)
+    {
+        try
+        {
+            if (resume)
+            {
+                var resumed = await session.Runner.ResumeAsync(request.Id, token);
+
+                return resumed;
+            }
+
+            var result = await session.Runner.RunAsync(request, token);
+
+            return result;
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                InterruptedState = await session.InspectAsync(request.Id, CancellationToken.None);
+            }
+            catch (Exception inspection)
+            {
+                throw new AggregateException(failure, inspection);
+            }
+
+            throw;
+        }
     }
 
     private static IEnumerable<VerificationRequirement> RequiredChecks(string text)

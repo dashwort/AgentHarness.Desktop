@@ -40,7 +40,24 @@ public class LaunchTests
             Display = "Blocked python calculator.py: managed commands only"
         });
 
-        var text = run.FinishText("RepeatedAction", null);
+        var state = new State(new("run", "write"), "project", "model", [], [], new(), Stop: Reason.RepeatedAction)
+        {
+            Evidence =
+            [
+                new(1, "write_file", ToolEffect.Write, "calculator.py", ToolResultCode.Success, null, null, DateTimeOffset.UtcNow)
+                {
+                    OperationId = "first",
+                    Display = "Saved calculator.py"
+                },
+                new(2, "run_command", ToolEffect.Command, null, ToolResultCode.Denied, null, null, DateTimeOffset.UtcNow)
+                {
+                    OperationId = "second",
+                    Display = "Blocked python calculator.py: managed commands only"
+                }
+            ]
+        };
+
+        var text = run.FinishText("RepeatedAction", state);
 
         Assert.Contains("Saved calculator.py", text);
 

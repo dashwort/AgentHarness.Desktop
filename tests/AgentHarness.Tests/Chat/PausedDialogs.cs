@@ -7,7 +7,17 @@ internal sealed class PausedDialogs : IWorkspaceDialogs
 {
     internal TaskCompletionSource<bool> Decision { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public Task<bool> ConfirmAsync(string title, string text, string action) => Decision.Task;
+    internal string? Notice
+    {
+        get; private set;
+    }
+
+    public Task<bool> ConfirmAsync(string title, string text, string action)
+    {
+        Notice = text;
+
+        return Decision.Task;
+    }
 
     public string Text(string key) => key;
 

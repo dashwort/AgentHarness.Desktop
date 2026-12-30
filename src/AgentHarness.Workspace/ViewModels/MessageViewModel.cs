@@ -1,4 +1,5 @@
 using AgentHarness.Chat.Models;
+using AgentHarness.Chat.Presentation;
 using AgentHarness.Workspace.Services;
 
 namespace AgentHarness.Workspace.ViewModels;
@@ -231,12 +232,11 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
             return;
         }
 
-        if (chat.Messages[index].RequiresWorkspaceReview)
-        {
-            bool confirmed = await dialogs.ConfirmAsync(dialogs.Text("ReviewWorkspaceTitle"),
-                dialogs.Text("ReviewWorkspaceNotice"), dialogs.Text("Reviewed"));
+        var reply = chat.Messages[index];
 
-            if (!confirmed)
+        if (reply.RequiresWorkspaceReview || reply.PendingOperationId != null)
+        {
+            if (!await ConfirmReviewAsync(chat, reply))
             {
                 return;
             }
@@ -275,15 +275,12 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         var response = chat.Messages[index];
 
-        if (response.SessionId == null || chat.Messages[index - 1].Role != ChatRole.User)
+        if (!ChatProgress.CanResume(response) || chat.Messages[index - 1].Role != ChatRole.User)
         {
             return;
         }
 
-        bool confirmed = await dialogs.ConfirmAsync(dialogs.Text("ReviewWorkspaceTitle"),
-            dialogs.Text("ReviewWorkspaceNotice"), dialogs.Text("Reviewed"));
-
-        if (!confirmed)
+        if (!await ConfirmReviewAsync(chat, response))
         {
             return;
         }
@@ -300,5 +297,18 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
         {
             Messages = messages
         }, chat.Messages[index - 1], response.SessionId);
+    }
+
+    private async Task<bool> ConfirmReviewAsync(ChatConversation chat, ChatMessage reply)
+    {
+        string notice = dialogs.Text("ReviewWorkspaceNotice") + "\n\n" + ChatProgress.Inspection(reply);
+
+        bool confirmed = await dialogs.ConfirmAsync(dialogs.Text("ReviewWorkspaceTitle"), notice.Trim(), dialogs.Text("Reviewed"));
+
+        bool current = state.Selected == chat.Id && state.SelectedChat == chat && state.Runs.Count == 0;
+
+        bool allowed = confirmed && current;
+
+        return allowed;
     }
 }

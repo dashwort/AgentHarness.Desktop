@@ -3,6 +3,7 @@ using AgentHarness.StudioAdapters;
 using AgentHarness.StudioAdapters.Attachments;
 using AgentHarness.Chat.ConversationState;
 using AgentHarness.Chat.Models;
+using AgentHarness.Chat.Presentation;
 using AgentHarness.Domain;
 using AgentHarness.StudioAdapters.Persistence;
 using AgentHarness.Workspace.ViewModels;
@@ -120,6 +121,16 @@ public sealed class StudioRaceTests : IDisposable
         var loaded = await store.LoadAsync(chat.Id);
 
         Assert.True(loaded.Messages[^1].RequiresWorkspaceReview);
+
+        var reply = loaded.Messages[^1];
+
+        Assert.Contains("revision 7", ChatProgress.Inspection(reply));
+
+        Assert.Contains("write-7", ChatProgress.Inspection(reply));
+
+        Assert.Contains(reply.SessionId!, ChatProgress.Inspection(reply));
+
+        Assert.False(ChatProgress.CanResume(reply));
     }
 
     [Theory]
@@ -148,6 +159,52 @@ public sealed class StudioRaceTests : IDisposable
         Assert.Empty(state.Composer);
 
         Assert.True(store.Saved!.Messages[^1].RequiresWorkspaceReview);
+    }
+
+    [Fact]
+    public void PendingOperationCannotResumeAndRetryRequiresExplicitReview()
+    {
+        var projects = new ProjectStore(Path.Combine(_root.FullName, "settings"));
+
+        var project = projects.Add(_root.CreateSubdirectory("project").FullName);
+
+        var runtime = new RecordedChatRuntime(Reason.ModelError);
+
+        var dialogs = new PausedDialogs();
+
+        dialogs.Decision.SetResult(false);
+
+        var (state, messages) = CreateWorkspace(projects, project, new PausedChatStore(), runtime, dialogs);
+
+        var previous = new ChatMessage(ChatRole.Assistant, "Cancelled")
+        {
+            SessionId = "saved-session",
+            SessionRevision = 7,
+            PendingOperationId = "pending-write",
+            RequiresWorkspaceReview = true,
+            Status = "Cancelled"
+        };
+
+        state.Library.Put(state.SelectedChat! with
+        {
+            Messages = [new(ChatRole.User, "test"), previous]
+        });
+
+        messages.MessageAction("Resume", 1);
+
+        Assert.Null(dialogs.Notice);
+
+        messages.MessageAction("Retry", 1);
+
+        Assert.Contains("pending-write", dialogs.Notice);
+
+        Assert.Contains("revision 7", dialogs.Notice);
+
+        Assert.Single(state.Library.All);
+
+        Assert.False(runtime.Started);
+
+        Assert.Equal("first", state.Composer);
     }
 
     [Theory]
@@ -299,7 +356,7 @@ public sealed class StudioRaceTests : IDisposable
     }
 
     private (WorkspaceViewModel, MessageViewModel) CreateWorkspace(ProjectStore projects, WorkspaceProject project,
-        PausedChatStore store, RecordedChatRuntime runtime)
+        PausedChatStore store, RecordedChatRuntime runtime, PausedDialogs? dialogs = null)
     {
         var providers = new ProviderDirectory(new ProviderSettings(_root.FullName));
 
@@ -327,7 +384,7 @@ public sealed class StudioRaceTests : IDisposable
 
         var connection = new ConnectionViewModel(state, null!, providers);
 
-        var messages = new MessageViewModel(state, null!, drafts, null!, runs, connection, new ChatAttachmentReader());
+        var messages = new MessageViewModel(state, dialogs!, drafts, null!, runs, connection, new ChatAttachmentReader());
 
         var result = (state, messages);
 
