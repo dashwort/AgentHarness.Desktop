@@ -9,7 +9,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
 {
     internal ProjectLibraryViewModel ProjectLibrary { get; } = new(state, projects, drafts);
 
-    internal async Task InitializeAsync()
+    internal async Task InitializeAsync(bool afterUpdate = false)
     {
         await state.Library.LoadAsync();
 
@@ -34,7 +34,20 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
             state.Clear();
         }
 
-        ProjectLibrary.Show();
+        if (afterUpdate && state.Selected != null && projects.Exists(state.Workspace))
+        {
+            ProjectLibrary.Open(state.Workspace);
+
+            state.RefreshList();
+
+            connections.ReadSettings();
+
+            _ = connections.CheckSelectionAsync();
+        }
+        else
+        {
+            ProjectLibrary.Show();
+        }
 
         if (state.Library.Warnings.Count > 0)
         {

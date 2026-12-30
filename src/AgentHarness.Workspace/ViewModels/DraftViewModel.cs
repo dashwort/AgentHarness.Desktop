@@ -300,6 +300,25 @@ internal sealed class DraftViewModel(WorkspaceViewModel state, DesktopUiState ui
         }
     }
 
+    internal bool PrepareForUpdate()
+    {
+        if (state.Runs.Count != 0 || state.Queue.Count != 0)
+        {
+            return false;
+        }
+
+        if (!CanSave)
+        {
+            throw new InvalidOperationException("Resolve draft recovery before updating Studio.");
+        }
+
+        uiState.Save(++_uiRevision, CaptureUiState());
+
+        _savedUiRevision = _uiRevision;
+
+        return true;
+    }
+
     internal void StopAll()
     {
 

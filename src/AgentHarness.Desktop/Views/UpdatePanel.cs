@@ -9,19 +9,19 @@ internal sealed class UpdatePanel
 {
     private readonly MainWindow _window;
     private readonly DesktopUpdates _updates;
-    private readonly Func<bool> _idle;
+    private readonly Func<bool> _prepareForUpdate;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromHours(4) };
     private readonly TextBlock _title = Ui.Text("", 16);
     private readonly TextBlock _notes = Ui.Text("", 13);
     private readonly Button _action = new();
 
-    internal UpdatePanel(MainWindow window, DesktopUpdates updates, Func<bool> idle)
+    internal UpdatePanel(MainWindow window, DesktopUpdates updates, Func<bool> prepareForUpdate)
     {
         _window = window;
 
         _updates = updates;
 
-        _idle = idle;
+        _prepareForUpdate = prepareForUpdate;
 
         _timer.Tick += async (_, _) => await updates.CheckAsync(false);
 
@@ -131,7 +131,7 @@ internal sealed class UpdatePanel
 
         try
         {
-            await _updates.InstallAsync(_idle);
+            await _updates.InstallAsync(_prepareForUpdate);
 
             _window.Close();
         }
