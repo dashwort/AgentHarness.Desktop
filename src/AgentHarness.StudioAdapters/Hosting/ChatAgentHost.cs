@@ -63,7 +63,7 @@ internal sealed class ChatAgentHost(string home, ApprovalGate approvals, Func<Ht
         var request = new Request(id, objective.ToPrompt(), options.CreateLimits())
         {
             Conversation = PriorTurns(chat.Messages),
-            Planning = PlanningMode.BeforeWork,
+            Planning = PlanningMode.Optional,
             Requirements = [.. RequiredChecks(objective.Text)]
         };
 

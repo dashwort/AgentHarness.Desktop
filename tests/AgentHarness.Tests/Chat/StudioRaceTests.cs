@@ -330,6 +330,98 @@ public sealed class StudioRaceTests : IDisposable
         Assert.True(presentation.Message!.RequiresWorkspaceReview);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EnterQueuesInOrderAndInterruptKeepsDraft(bool interrupt)
+    {
+        var projects = new ProjectStore(Path.Combine(_root.FullName, "settings"));
+
+        var project = projects.Add(_root.CreateSubdirectory("project").FullName);
+
+        var store = new PausedChatStore();
+
+        store.Continue.SetResult();
+
+        var runtime = new RecordedChatRuntime(Reason.Completed)
+        {
+            Pause = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            Result = new State(new("test", "answer"), "project", "example", [], [], new(), null, Reason.Completed)
+            {
+                Outcome = TaskOutcome.Answered
+            }
+        };
+
+        var (state, messages) = CreateWorkspace(projects, project, store, runtime);
+
+        await messages.SendOrStopAsync();
+
+        state.Composer = "second";
+
+        await messages.SendOrStopAsync();
+
+        Assert.Empty(state.Composer);
+
+        state.Composer = "third";
+
+        await messages.SendOrStopAsync();
+
+        state.Composer = "draft";
+
+        await FinishQueueAsync(state, messages, runtime, interrupt);
+
+        Assert.Equal("draft", state.Composer);
+
+        var sent = store.Saved!.Messages.Where(message => message.Role == ChatRole.User);
+
+        string[] expected = ["first"];
+
+        if (!interrupt)
+        {
+            expected = ["first", "second", "third"];
+        }
+
+        Assert.Equal(expected, sent.Select(message => message.Text));
+
+        if (interrupt)
+        {
+            runtime.Pause.SetResult();
+
+            await SendAndFinishAsync(state, messages);
+
+            Assert.Contains(state.Selected!, state.PausedQueues);
+
+            Assert.Equal(2, state.Queue.Count);
+        }
+    }
+
+    private static async Task FinishQueueAsync(WorkspaceViewModel state, MessageViewModel messages,
+        RecordedChatRuntime runtime, bool interrupt)
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        state.ConversationChanged += () =>
+        {
+            bool complete = interrupt || state.SelectedChat!.Messages.Length == 6;
+
+            if (!state.IsRunning && complete)
+            {
+                finished.TrySetResult();
+            }
+        };
+
+        if (interrupt)
+        {
+            messages.Interrupt();
+        }
+        else
+        {
+            runtime.Pause!.SetResult();
+        }
+
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     private static async Task SendAndFinishAsync(WorkspaceViewModel state, MessageViewModel messages)
     {
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

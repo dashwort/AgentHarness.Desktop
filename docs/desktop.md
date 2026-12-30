@@ -24,7 +24,7 @@ Run `AgentHarness.Desktop.exe` after extracting the complete ZIP. Studio opens a
 
 ## Task checklist
 
-Studio can answer ordinary conversation directly. It creates a checklist for tool work.
+Studio can answer questions and use enabled tools directly. The agent can start a checklist for several dependent operations. Creating a checklist never approves an action. To review a proposal before work begins, ask for a draft and tell the agent to wait.
 
 To require evidence for specific commands, start a message with one or more check lines.
 
@@ -36,9 +36,9 @@ Make the requested changes and verify the result.
 
 Each check still needs the usual permissions. Studio lists outstanding checks when a run stops. A pass requires matching project inputs before and after each command and at completion. Rerun all checks after editing, including when the check itself changes files. Unreadable or unstable project inputs can leave the result **Partial**. Verification excludes repository metadata, `.vs`, `bin`, `obj` and `node_modules` directories. Read-only answers with successful inspections and no checks show **Completed**. Changes or commands without declared checks show **Unverified**.
 
-The **Plan** checkbox shows or hides it. Hiding the checklist keeps the same execution rules. A check mark means the matching tool reported success. Commands also need exit code zero. A stopped run keeps its actual step count. If the model reaches its reply limit, review progress and ask for a smaller next step. Use the command output and final answer to judge what it verified.
+The **Plan** checkbox shows or hides the checklist. Hiding the checklist keeps the same execution rules. A check mark means the matching tool reported success. Commands also need exit code zero. A stopped run keeps its actual step count. If the model reaches its reply limit, review progress and ask for a smaller next step. Use the command output and final answer to judge what it verified.
 
-The agent can inspect the workspace before it creates a plan. Creating the checklist activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can read results directly during review, add one round of missing work or report what remains blocked. Final review can still run exact outstanding checks after the checklist reaches 20 steps or uses its amendment. Each Project command still needs fresh approval, including after resume.
+A checklist covers the work still to do. Creating it activates the first item. The runner advances one item at a time and keeps completed items when the agent revises the remaining work. During the final answer, the agent compares the request with the recorded results. It can read results directly during review, add one round of missing work or report what remains blocked. Final review can still run exact outstanding checks after the checklist reaches 20 steps or uses its amendment. Each Project command still needs fresh approval, including after resume.
 
 ### Interrupted work
 

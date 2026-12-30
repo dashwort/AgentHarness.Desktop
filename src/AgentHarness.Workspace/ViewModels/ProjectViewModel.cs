@@ -27,7 +27,8 @@ internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore p
             return null;
         }
 
-        var picker = new ToolPickerViewModel(tools, project.EnabledTools, names => SaveTools(project, names));
+        var picker = new ToolPickerViewModel(tools, project.EnabledTools, names => SaveTools(project, names),
+            project.Access, project.CommandsEnabled);
 
         return picker;
     }

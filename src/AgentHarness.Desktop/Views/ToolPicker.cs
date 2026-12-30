@@ -14,13 +14,16 @@ internal sealed class ToolPicker(ToolPickerViewModel model, Action<string> repor
     {
         var panel = new StackPanel { Spacing = 8, Width = 270 };
 
-        panel.Children.Add(new TextBlock { Text = "Project tools", FontSize = 17 });
+        panel.Children.Add(new TextBlock { Text = "Available tools", FontSize = 17 });
 
-        panel.Children.Add(new TextBlock
+        if (model.Filter("").Any(tool => tool.Effect == ToolEffect.Command))
         {
-            Text = "Tool selections limit convenience tools. An approved or full-access host shell can still access files and the network.",
-            TextWrapping = TextWrapping.Wrap
-        });
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Commands can access files and the network.",
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
 
         panel.Children.Add(_search);
 
@@ -68,7 +71,9 @@ internal sealed class ToolPicker(ToolPickerViewModel model, Action<string> repor
 
     private CheckBox Checkbox(Tool tool)
     {
-        var check = new CheckBox { Content = tool.Name, IsChecked = model.Selected(tool.Name) };
+        string label = char.ToUpperInvariant(tool.Name[0]) + tool.Name[1..].Replace('_', ' ');
+
+        var check = new CheckBox { Content = label, IsChecked = model.Selected(tool.Name) };
 
         ToolTipService.SetToolTip(check, tool.Description);
 

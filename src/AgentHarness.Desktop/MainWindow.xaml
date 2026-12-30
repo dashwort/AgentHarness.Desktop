@@ -46,7 +46,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
           <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="Home_Click" AutomationProperties.AutomationId="AllProjects" AutomationProperties.Name="All projects">
             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -80,15 +79,6 @@
               </DataTemplate>
             </ListView.ItemTemplate>
           </ListView>
-          <Button Grid.Row="4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="NewProject_Click" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource LineBrush}" AutomationProperties.AutomationId="NewProject" AutomationProperties.Name="New project">
-            <StackPanel Orientation="Horizontal" Spacing="9">
-              <FontIcon Glyph="&#xE8B7;" FontSize="16" Foreground="{ThemeResource AccentInkBrush}" />
-              <StackPanel>
-                <TextBlock Text="New project" FontWeight="SemiBold" />
-                <TextBlock x:FieldModifier="internal" x:Name="WorkspaceLabel" Text="{x:Bind local:DesktopXamlText.ChooseFolder}" FontSize="11" Foreground="{ThemeResource MutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-              </StackPanel>
-            </StackPanel>
-          </Button>
         </Grid>
       </Border>
       <Grid x:FieldModifier="internal" x:Name="ChatPane" Visibility="Collapsed" Grid.Column="1" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,1,0,0">
@@ -167,7 +157,10 @@
                   <TextBlock x:FieldModifier="internal" x:Name="ConnectionText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                   <Button x:FieldModifier="internal" x:Name="ConnectionAction" HorizontalAlignment="Left" Click="Connection_Click" Content="Open Settings" AutomationProperties.AutomationId="ConnectionAction" />
                 </StackPanel>
-                <TextBox x:FieldModifier="internal" x:Name="Composer" PlaceholderText="{x:Bind local:DesktopXamlText.AskAgentHarnessToWorkOnSomething}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="58" MaxHeight="160" KeyDown="Composer_KeyDown" TextChanged="Composer_TextChanged" AutomationProperties.AutomationId="Composer" AutomationProperties.Name="{x:Bind local:DesktopXamlText.Message}" />
+                <ScrollViewer x:FieldModifier="internal" x:Name="QueueScroll" MaxHeight="120" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel x:Name="QueuePanel" x:FieldModifier="internal" Spacing="4" AutomationProperties.Name="Queued messages" AutomationProperties.LiveSetting="Polite" />
+                </ScrollViewer>
+                <TextBox x:FieldModifier="internal" x:Name="Composer" PlaceholderText="{x:Bind local:DesktopXamlText.AskAgentHarnessToWorkOnSomething}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="58" MaxHeight="160" PreviewKeyDown="Composer_KeyDown" TextChanged="Composer_TextChanged" AutomationProperties.AutomationId="Composer" AutomationProperties.Name="{x:Bind local:DesktopXamlText.Message}" />
               </StackPanel>
               <VariableSizedWrapGrid x:FieldModifier="internal" x:Name="AttachmentPanel" Grid.Row="1" Orientation="Horizontal" />
               <Grid Grid.Row="2" ColumnSpacing="6">
@@ -188,8 +181,12 @@
                     <FontIcon Glyph="&#xE70D;" FontSize="10" />
                   </StackPanel>
                 </Button>
-                <Button x:FieldModifier="internal" x:Name="PermissionButton" Grid.Column="2" Content="Permissions" Click="Permissions_Click" AutomationProperties.Name="Permissions" />
-                <Button x:FieldModifier="internal" x:Name="ToolsButton" Grid.Column="3" Content="Tools" Click="Tools_Click" />
+                <Button x:FieldModifier="internal" x:Name="PermissionButton" Grid.Column="2" Style="{StaticResource IconButtonStyle}" Click="Permissions_Click" AutomationProperties.Name="Permissions">
+                  <FontIcon x:FieldModifier="internal" x:Name="PermissionIcon" Glyph="&#xE72E;" FontSize="16" />
+                </Button>
+                <Button x:FieldModifier="internal" x:Name="ToolsButton" Grid.Column="3" Style="{StaticResource IconButtonStyle}" Click="Tools_Click" AutomationProperties.Name="Tools" ToolTipService.ToolTip="Tools">
+                  <FontIcon Glyph="&#xE90F;" FontSize="16" />
+                </Button>
                 <Button x:FieldModifier="internal" x:Name="SendButton" Grid.Column="4" Style="{StaticResource PrimaryButtonStyle}" Click="Send_Click" AutomationProperties.AutomationId="SendMessage" AutomationProperties.Name="{x:Bind local:DesktopXamlText.SendMessage}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon x:FieldModifier="internal" x:Name="SendGlyph" Glyph="&#xE724;" FontSize="15" />
@@ -221,7 +218,7 @@
           </Button>
           <TextBlock x:Name="LibraryTitle" x:FieldModifier="internal" Grid.Column="1" Text="All projects" FontSize="22" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" />
           <Button x:Name="ArchiveToggle" x:FieldModifier="internal" Grid.Column="2" Content="Archived" Click="Archive_Click" />
-          <Button Grid.Column="3" Style="{StaticResource PrimaryButtonStyle}" Content="New project" Click="NewProject_Click" />
+          <Button Grid.Column="3" Style="{StaticResource PrimaryButtonStyle}" AutomationProperties.AutomationId="NewProject" Content="New project" Click="NewProject_Click" />
         </Grid>
         <TextBlock x:Name="LibraryEmpty" x:FieldModifier="internal" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource MutedBrush}" />
         <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">

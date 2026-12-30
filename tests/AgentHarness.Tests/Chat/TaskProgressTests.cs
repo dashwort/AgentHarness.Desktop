@@ -1,6 +1,7 @@
 using AgentHarness.Adapters.Models.Providers;
 using AgentHarness.StudioAdapters;
 using AgentHarness.Chat.Models;
+using AgentHarness.Chat.Presentation;
 using AgentHarness.StudioAdapters.Persistence;
 using AgentHarness.Workspace.WorkspaceState;
 using AgentHarness.Domain;
@@ -11,6 +12,24 @@ namespace AgentHarness.Tests.Chat;
 
 public class TaskProgressTests
 {
+    [Fact]
+    public void DirectDenialExplainsTheSkippedActionWithoutAPlan()
+    {
+        var state = new State(new("id", "run"), "project", "model", [], [], new(),
+            Stop: Reason.ActionDenied, Answer: "All done")
+        {
+            Evidence = [new(1, "run_command", ToolEffect.Command, "exit 0", ToolResultCode.Denied, null, null, DateTimeOffset.UtcNow)
+            {
+                Denied = true,
+                ResultText = "Approval declined. Command skipped."
+            }]
+        };
+
+        Assert.Equal("Approval declined. Command skipped.", ChatOutcome.Finish("ActionDenied", state, []));
+
+        Assert.Null(TaskProgress.Create(state.Plan, false, false, false, "ActionDenied"));
+    }
+
     [Theory]
     [InlineData(0, true, null, null)]
     [InlineData(1, true, null, null)]
@@ -162,6 +181,7 @@ public class TaskProgressTests
     [InlineData("Cancelled · inspect workspace before retrying", "Cancelled")]
     [InlineData("RepeatedAction", "Run stopped")]
     [InlineData("PlanBlocked", "Blocked")]
+    [InlineData("ActionDenied", "Blocked")]
     [InlineData("Paused", "Paused")]
     public void UnfinishedPlansShowWhyWorkStopped(string outcome, string expected)
     {

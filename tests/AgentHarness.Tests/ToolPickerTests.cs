@@ -8,6 +8,24 @@ public sealed class ToolPickerTests
 {
     private static readonly Tool[] Tools = [new("read_file", "Open text"), new("list_directory", "List paths")];
 
+    [Theory]
+    [InlineData(Profile.ReadOnly, true, false, false)]
+    [InlineData(Profile.Project, false, true, false)]
+    [InlineData(Profile.Project, true, true, true)]
+    [InlineData(Profile.FullAccess, true, true, true)]
+    public void ShowsOnlyToolsForCurrentMode(Profile access, bool commands, bool write, bool run)
+    {
+        Tool[] tools = [Tools[0], new("edit_file", "", Effect: ToolEffect.Write), new("run_command", "", Effect: ToolEffect.Command)];
+
+        var picker = new ToolPickerViewModel(tools, null, _ => { }, access, commands);
+
+        Assert.Single(picker.Filter("read file"));
+
+        Assert.Equal(write, picker.Filter("edit").Any());
+
+        Assert.Equal(run, picker.Filter("run").Any());
+    }
+
     [Fact]
     public void SearchingDoesNotChangeProjectSelections()
     {

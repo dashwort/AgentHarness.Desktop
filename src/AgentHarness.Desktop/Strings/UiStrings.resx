@@ -235,7 +235,7 @@
     <value>Jump to latest</value>
   </data>
   <data name="AskAgentHarnessToWorkOnSomething" xml:space="preserve">
-    <value>Ask AgentHarness to work on something…</value>
+    <value>Enter to send</value>
   </data>
   <data name="Message" xml:space="preserve">
     <value>Message</value>

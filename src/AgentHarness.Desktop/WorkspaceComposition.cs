@@ -57,7 +57,7 @@ internal sealed class WorkspaceComposition
 
         Transcript = new(window, State, Drafts, Messages);
 
-        new WorkspaceView(window, State, Drafts, Connections, Navigation, Transcript).Bind();
+        new WorkspaceView(window, State, Drafts, Connections, Navigation, Transcript, runs).Bind();
 
         _timer = window.DispatcherQueue.CreateTimer();
 

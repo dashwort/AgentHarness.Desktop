@@ -39,6 +39,44 @@ public class ToolAccessTests : IDisposable
     }
 
     [Fact]
+    public async Task FullAccessUsesTheClockWithoutAPlanOrApproval()
+    {
+        var gate = new ApprovalGate();
+
+        gate.Requested += _ => throw new InvalidOperationException();
+
+        using var handler = new SequenceHandler(
+            """{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"run_command","arguments":{"command":"date"}}}]},"done":true}""",
+            """{"message":{"role":"assistant","content":"ok"},"done":true}""");
+
+        var host = new ChatAgentHost(Path.Combine(_root, "state"), gate, () => handler);
+
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
+
+        var chat = ChatConversation.Create("test", folder, "installed");
+
+        var options = new ChatModelOptions(Model: "installed")
+        {
+            Access = Profile.FullAccess,
+            EnabledTools = ["run_command"]
+        };
+
+        var state = await host.RunAsync(chat, "What time is it?", options, new ChatEventCollector());
+
+        var action = Assert.Single(state.Evidence);
+
+        Assert.Equal("run_command", action.Tool);
+
+        Assert.Equal(0, action.ExitCode);
+
+        Assert.Null(state.Plan);
+
+        Assert.Equal(Reason.Completed, state.Stop);
+
+        Assert.Contains("Commands run without user approval", handler.Requests[0]);
+    }
+
+    [Fact]
     public async Task ReadOnlyPickerMatchesPolicy()
     {
         var policy = new Policy(_root, new(Profile.ReadOnly), Confirm);
@@ -108,7 +146,7 @@ public class ToolAccessTests : IDisposable
 
         using var initial = JsonDocument.Parse(handler.Requests[0]);
 
-        Assert.Equal(["create_plan", "block_plan", "list_directory"], initial.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName));
+        Assert.Equal(expected.Take(expected.Length - 2).Append("create_plan"), initial.RootElement.GetProperty("tools").EnumerateArray().Select(ToolName));
 
         using var review = JsonDocument.Parse(handler.Requests[2]);
 

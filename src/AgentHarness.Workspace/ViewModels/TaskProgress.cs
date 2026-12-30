@@ -76,7 +76,7 @@ internal sealed record TaskProgress(TaskStep[] Steps, int Completed, string Stat
             null or "Paused" => "Paused",
             "Unverified" => "Unverified",
             _ when outcome.StartsWith("Cancelled", StringComparison.Ordinal) => "Cancelled",
-            "Blocked" or "PlanBlocked" => "Blocked",
+            "Blocked" or "PlanBlocked" or "ActionDenied" => "Blocked",
             _ => "Run stopped"
         };
 

@@ -9,35 +9,52 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 {
     private bool _starting;
 
-    internal async Task SendOrStopAsync(bool stopIfRunning = true)
+    internal async Task SendOrStopAsync(bool stopIfRunning = false)
     {
-        if (state.Selected == null || _starting)
+        if (state.Selected == null)
         {
             return;
         }
 
-        if (state.Runs.TryGetValue(state.Selected, out var running))
+        if (stopIfRunning && state.IsRunning)
         {
-            if (stopIfRunning)
-            {
-                running.Cancel();
-            }
-
-            state.UpdateIndicators(state.Library.Get(state.Selected));
+            Interrupt();
 
             return;
         }
 
-        if (state.Runs.Count > 0)
+        if (_starting)
+        {
+            return;
+        }
+
+        if (!state.IsRunning && state.Runs.Count > 0)
         {
             state.Report("Another chat is running. Stop it before starting a new run.");
 
             return;
         }
 
+        await SubmitAsync(state.Selected);
+    }
+
+    internal void Interrupt()
+    {
+        if (state.Selected != null && state.Runs.TryGetValue(state.Selected, out var running))
+        {
+            state.PausedQueues.Add(state.Selected);
+
+            running.Cancel();
+
+            state.UpdateIndicators(state.Library.Get(state.Selected));
+        }
+    }
+
+    private async Task SubmitAsync(string id)
+    {
         string text = state.Composer.Trim();
 
-        var draft = drafts.Draft(state.Selected);
+        var draft = drafts.Draft(id);
 
         if (string.IsNullOrWhiteSpace(text) && draft.Files.Count == 0)
         {
@@ -48,7 +65,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         try
         {
-            await SendAsync(state.Selected, text, [.. draft.Files], draft.Editing);
+            await SendAsync(id, text, [.. draft.Files], draft.Editing);
         }
         finally
         {
@@ -58,6 +75,8 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
     private async Task SendAsync(string id, string text, string[] files, int? editing)
     {
+        var active = state.Runs.GetValueOrDefault(id);
+
         var submitted = drafts.CaptureSubmission(id);
 
         string? snapshot = submitted.AttachmentContent;
@@ -66,6 +85,13 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         if (state.Selected != id || state.Composer.Trim() != text || !drafts.Draft(id).Files.SequenceEqual(files))
         {
+            return;
+        }
+
+        if (active != null && active != state.Runs.GetValueOrDefault(id))
+        {
+            state.Report("Reply finished. Press Enter to send.");
+
             return;
         }
 
@@ -81,27 +107,23 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
             source = await PrepareBranchAsync(source, editing);
         }
 
-        var prior = source;
-
         var user = new ChatMessage(ChatRole.User, text, files)
         {
             AttachmentContent = attachment
         };
 
-        string title = source.Title;
-
-        if (source.Messages.Length == 0)
+        if (state.IsRunning && state.CurrentProject is { } project)
         {
-            title = ConversationLabels.Title(text, files);
+            state.Queue.Add(new(id, user, project));
+
+            drafts.ClearSubmitted(submitted);
+
+            state.Refresh();
+
+            return;
         }
 
-        var updated = source with
-        {
-            Title = title,
-            Messages = [.. source.Messages, user, new(ChatRole.Assistant, "") { Status = "Running", ModelLabel = ConversationLabels.ModelName(source, state.Providers) }]
-        };
-
-        await runs.BeginAsync(prior, updated, user, submitted: submitted);
+        await runs.SendAsync(source, user, submitted);
     }
 
     private async Task<ChatConversation> PrepareBranchAsync(ChatConversation source, int? editing)
