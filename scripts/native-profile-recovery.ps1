@@ -79,7 +79,7 @@ try {
     Invoke-Control 'Model and reasoning settings'
     $null = Wait-Control 'Choose model'
     Invoke-Control 'Choose model'
-    $null = Wait-Control 'Open settings file'
+    $null = Wait-Control 'Test connection'
     Invoke-Control 'Cancel'
     Start-Sleep -Milliseconds 500
     Invoke-Control 'Permissions'
@@ -113,7 +113,8 @@ try {
         }
     }
 
-    '{"Version":99,"Projects":[]}' | Set-Content -LiteralPath $projectFile -Encoding utf8
+    $unsupported = '{"Version":99,"Projects":[]}'
+    $unsupported | Set-Content -LiteralPath $projectFile -Encoding utf8
     Start-Studio
     $null = Wait-Control 'Back up and reset'
     Invoke-Control 'Cancel'
@@ -126,6 +127,12 @@ try {
     $null = Wait-Control 'Back up and reset'
     Invoke-Control 'Back up and reset'
     Start-Sleep -Milliseconds 500
+    $reset = Get-Content -LiteralPath $projectFile -Raw | ConvertFrom-Json
+    if ($reset.Version -ne 3 -or @($reset.Projects).Count -ne 0) { throw 'Reset failed.' }
+    $backups = @(Get-ChildItem -LiteralPath $studio -Filter 'projects.json.*.bak')
+    if (!($backups | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw).Trim() -eq $unsupported })) {
+        throw 'Unsupported settings were not backed up.'
+    }
     Write-Output 'PASS unsupported settings recovery and retry'
 }
 finally {
