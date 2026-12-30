@@ -94,19 +94,73 @@ internal sealed class GithubReleases(HttpClient client, ReleaseVerifier verifier
 
         string path = Path.Combine(folder, $"Studio-{release.Build}.exe");
 
+        if (await CachedAsync(path, release, token))
+        {
+            CleanCache(path);
+
+            return path;
+        }
+
         string temp = path + "." + Guid.NewGuid().ToString("N") + ".part";
 
         try
         {
             await TransferAsync(release, temp, progress, token);
 
+            token.ThrowIfCancellationRequested();
+
             File.Move(temp, path, true);
+
+            CleanCache(path);
 
             return path;
         }
         finally
         {
             File.Delete(temp);
+        }
+    }
+
+    private static async Task<bool> CachedAsync(string path, ReleaseInfo release, CancellationToken token)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            await using var file = File.OpenRead(path);
+
+            await ReleaseVerifier.VerifyAsync(file, release, token);
+
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            File.Delete(path);
+
+            return false;
+        }
+    }
+
+    private void CleanCache(string keep)
+    {
+        foreach (var path in Directory.EnumerateFiles(folder, "Studio-*.exe"))
+        {
+            if (path == keep || !long.TryParse(Path.GetFileNameWithoutExtension(path)[7..], out _))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch (IOException)
+            {
+                // Another instance may be verifying or installing this build.
+            }
         }
     }
 

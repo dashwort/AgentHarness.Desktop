@@ -51,11 +51,16 @@ internal sealed class PausedDialogs : IWorkspaceDialogs
         get; private set;
     }
 
+    internal SettingsSelection? Selection
+    {
+        get; set;
+    }
+
     public Task<SettingsSelection?> SettingsAsync(ChatModelOptions options, bool manage)
     {
         SettingsRequested = true;
 
-        var result = Task.FromResult<SettingsSelection?>(null);
+        var result = Task.FromResult(Selection);
 
         return result;
     }

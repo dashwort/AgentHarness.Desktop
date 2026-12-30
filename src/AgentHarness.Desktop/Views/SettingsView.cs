@@ -30,7 +30,7 @@ internal sealed class SettingsView : StackPanel
 
     private readonly TextBox _environment = new() { Header = "API key environment variable (optional)" };
 
-    private readonly ComboBox _model = new() { Header = "Model", HorizontalAlignment = HorizontalAlignment.Stretch, IsTextSearchEnabled = true };
+    private readonly ComboBox _model = new() { Header = "Model", HorizontalAlignment = HorizontalAlignment.Stretch, IsTextSearchEnabled = false };
 
     private readonly CheckBox _default = new() { Content = "Make default for new chats" };
 
@@ -65,8 +65,6 @@ internal sealed class SettingsView : StackPanel
 
         MinWidth = 345;
 
-        var options = state.Options;
-
         state.StatusChanged += message => _status.Text = message;
 
         state.ModelsChanged += ShowModels;
@@ -75,13 +73,11 @@ internal sealed class SettingsView : StackPanel
 
         bool initial = string.IsNullOrEmpty(state.Default.Model);
 
-        bool currentDefault = state.Manage && options.Connection == state.Default.Name;
-
-        _default.IsChecked = initial || currentDefault;
+        _default.IsChecked = initial;
 
         Layout();
 
-        Populate(options.Connection);
+        Populate(state.Options.Connection);
 
         _dirty = false;
     }
@@ -103,7 +99,7 @@ internal sealed class SettingsView : StackPanel
                 _environment.Text = "";
             }
 
-            Invalidate();
+            Edited();
 
             if (_endpoint.Text != _state.Profile.Endpoint)
             {
@@ -111,15 +107,23 @@ internal sealed class SettingsView : StackPanel
             }
         };
 
-        _key.PasswordChanged += (_, _) => Invalidate();
+        _key.PasswordChanged += (_, _) => Edited();
 
-        _environment.TextChanged += (_, _) => Invalidate();
+        _environment.TextChanged += (_, _) => Edited();
 
         _refresh.Click += async (_, _) => await DiscoverAsync();
 
         _back.Click += (_, _) => ShowDetails();
 
-        _model.SelectionChanged += (_, _) => UpdateSave();
+        _model.SelectionChanged += (_, _) =>
+        {
+            if (!_loading && _model.SelectedItem != null)
+            {
+                _dirty = true;
+            }
+
+            UpdateSave();
+        };
 
         _name.TextChanged += (_, _) => _dirty = true;
 
@@ -131,9 +135,13 @@ internal sealed class SettingsView : StackPanel
 
     private void ShowModels(string[] names, string? selected)
     {
+        _loading = true;
+
         _model.ItemsSource = names;
 
         _model.SelectedItem = selected;
+
+        _loading = false;
 
         _refresh.Content = "Refresh models";
 
@@ -144,8 +152,6 @@ internal sealed class SettingsView : StackPanel
             _choice.Visibility = Visibility.Visible;
 
             _back.Visibility = Visibility.Visible;
-
-            _dirty = true;
         }
 
         UpdateSave();
@@ -246,7 +252,9 @@ internal sealed class SettingsView : StackPanel
         {
             _loading = false;
 
-            _provider.SelectedIndex = 0;
+            _default.IsChecked = false;
+
+            _provider.SelectedItem = _state.Presets.First(p => p.Provider == "compatible").Name;
 
             return;
         }
@@ -304,6 +312,8 @@ internal sealed class SettingsView : StackPanel
         Fill(template);
 
         _name.Text = _state.SuggestName(template.Name);
+
+        _dirty = true;
     }
 
     private void Fill(ConnectionProfile profile)
@@ -341,13 +351,18 @@ internal sealed class SettingsView : StackPanel
         Invalidate();
     }
 
+    private void Edited()
+    {
+        _dirty = true;
+
+        Invalidate();
+    }
+
     private void Invalidate()
     {
         _state.Invalidate();
 
         _model.ItemsSource = null;
-
-        _dirty = true;
 
         UpdateSave();
 

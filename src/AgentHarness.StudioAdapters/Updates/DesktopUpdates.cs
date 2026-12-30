@@ -121,12 +121,14 @@ internal sealed class DesktopUpdates
 
     internal async Task CheckAsync(bool download)
     {
-        if (Busy || Ready || !Installed)
+        if (Busy || !Installed)
         {
             return;
         }
 
         using var source = new CancellationTokenSource(TimeSpan.FromMinutes(20));
+
+        var previous = _offer;
 
         _pending = source;
 
@@ -159,7 +161,9 @@ internal sealed class DesktopUpdates
             }
         }
 
-        if (_offer != null)
+        bool changed = _offer != previous || download;
+
+        if (_offer != null && changed)
         {
             Notify?.Invoke();
         }
@@ -173,6 +177,10 @@ internal sealed class DesktopUpdates
 
         token.ThrowIfCancellationRequested();
 
+        bool downloaded = Ready && release == _offer;
+
+        _path = null;
+
         _offer = null;
 
         if (release == null || !release.IsNewer(_installed))
@@ -184,7 +192,7 @@ internal sealed class DesktopUpdates
 
         _offer = release;
 
-        if (!Automatic && !download)
+        if (!Automatic && !download && !downloaded)
         {
             Status = $"{Channel} {release.Version} available";
 

@@ -17,9 +17,7 @@
       </Grid.ColumnDefinitions>
       <Grid x:FieldModifier="internal" x:Name="DragRegion" Background="Transparent">
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
-        <Border Width="27" Height="27" CornerRadius="7" Background="{ThemeResource BrandBrush}">
-          <FontIcon Glyph="&#xE756;" FontSize="16" Foreground="{ThemeResource PrimaryInkBrush}" />
-        </Border>
+        <Image Source="ms-appx:///Studio.png" Width="27" Height="27" />
         <TextBlock Text="{x:Bind local:DesktopXamlText.StudioTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource InkBrush}" VerticalAlignment="Center" />
         <TextBlock Text="{x:Bind local:DesktopXamlText.Desktop}" FontSize="12" Foreground="{ThemeResource MutedBrush}" VerticalAlignment="Center" />
       </StackPanel>

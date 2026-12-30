@@ -119,7 +119,9 @@ internal sealed class SettingsHub(SettingsViewModel state, UpdatePanel updates, 
 
         stack.Children.Add(Ui.Text(profile.Name + suffix, 16));
 
-        string detail = $"{profile.Model}  ·  {profile.Endpoint}";
+        string provider = state.Presets.First(item => item.Provider == profile.Provider).Name;
+
+        string detail = $"{provider}  ·  {profile.Model}\n{profile.Endpoint}";
 
         if (Page == 2)
         {

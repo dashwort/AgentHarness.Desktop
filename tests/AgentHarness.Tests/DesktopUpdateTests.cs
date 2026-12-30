@@ -10,6 +10,43 @@ namespace AgentHarness.Tests;
 public sealed class DesktopUpdateTests
 {
     [Fact]
+    public async Task ReusesOnlyAnIntactInstallerAndRetainsOneBuild()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+
+        try
+        {
+            var bytes = "installer"u8.ToArray();
+
+            var release = new ReleaseInfo(45, "Dev", "0.6", Convert.ToHexString(SHA256.HashData(bytes)), "Notes");
+
+            using var client = new HttpClient(new Offline());
+
+            var feed = new GithubReleases(client, new ReleaseVerifier([]), directory.FullName);
+
+            var path = Path.Combine(directory.FullName, "Studio-45.exe");
+
+            var old = Path.Combine(directory.FullName, "Studio-44.exe");
+
+            File.WriteAllBytes(old, bytes);
+
+            File.WriteAllBytes(path, bytes);
+
+            Assert.Equal(path, await feed.DownloadAsync(release, new Progress<int>(), default));
+
+            Assert.False(File.Exists(old));
+
+            File.WriteAllText(path, "changed");
+
+            await Assert.ThrowsAsync<HttpRequestException>(() => feed.DownloadAsync(release, new Progress<int>(), default));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact]
     public void VerifyRejectsAlteredContentAndCrossChannelReplays()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
