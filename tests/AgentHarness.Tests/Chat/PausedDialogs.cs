@@ -46,9 +46,18 @@ internal sealed class PausedDialogs : IWorkspaceDialogs
         throw new NotSupportedException();
     }
 
+    internal bool SettingsRequested
+    {
+        get; private set;
+    }
+
     public Task<SettingsSelection?> SettingsAsync(ChatModelOptions options, bool manage)
     {
-        throw new NotSupportedException();
+        SettingsRequested = true;
+
+        var result = Task.FromResult<SettingsSelection?>(null);
+
+        return result;
     }
 
     public Task ErrorAsync(string message)
