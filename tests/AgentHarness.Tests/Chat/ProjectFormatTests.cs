@@ -8,7 +8,7 @@ public class ProjectFormatTests
 {
     [Theory]
     [InlineData("""{"Version":2,"Projects":[{"Folder":"example","Access":4,"CommandsEnabled":false,"ReviewFiles":true}]}""")]
-    [InlineData("[]")]
+    [InlineData("{}")]
     public void UnsupportedSettingsAreNeverConverted(string original)
     {
         var root = Directory.CreateTempSubdirectory();

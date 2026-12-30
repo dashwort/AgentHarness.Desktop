@@ -25,12 +25,22 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
     internal async Task SettingsAsync(bool manage = true)
     {
-        if (state.Selected == null || state.Runs.ContainsKey(state.Selected))
+        if (state.Selected == null)
         {
+            await SettingsWithoutChatAsync(manage);
+
             return;
         }
 
-        string id = state.Selected;
+        await SettingsForChatAsync(state.Selected, manage);
+    }
+
+    private async Task SettingsForChatAsync(string id, bool manage)
+    {
+        if (state.Runs.ContainsKey(id))
+        {
+            return;
+        }
 
         var chat = state.Library.Get(id);
 
@@ -82,6 +92,29 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
         _probe?.Cancel();
 
         await ChooseAsync(chat, options);
+    }
+
+    private async Task SettingsWithoutChatAsync(bool manage)
+    {
+        ReadSettings();
+
+        var form = await dialogs.SettingsAsync(providers.Defaults(), manage);
+
+        if (form == null)
+        {
+            return;
+        }
+
+        try
+        {
+            form.Persist();
+
+            ReadSettings();
+        }
+        catch (Exception error)
+        {
+            await dialogs.ErrorAsync(error.Message);
+        }
     }
 
     internal void ReadSettings()

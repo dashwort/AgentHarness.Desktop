@@ -31,6 +31,20 @@ internal sealed class ProjectStore(string root) : IProjectStore
     /// <summary>Loads registered projects.</summary>
     public WorkspaceProject[] Load()
     {
+        try
+        {
+            var projects = LoadCore(false);
+
+            return projects;
+        }
+        catch (Exception error) when (IsInvalidSettings(error))
+        {
+            throw new InvalidDataException("Project settings could not be opened. The original file has been preserved.", error);
+        }
+    }
+
+    private WorkspaceProject[] LoadCore(bool locked)
+    {
         if (!File.Exists(FilePath))
         {
             WorkspaceProject[] empty = [];
@@ -41,6 +55,26 @@ internal sealed class ProjectStore(string root) : IProjectStore
         using var document = JsonDocument.Parse(File.ReadAllText(FilePath));
 
         var rootElement = document.RootElement;
+
+        if (rootElement.ValueKind == JsonValueKind.Array)
+        {
+            if (!locked)
+            {
+                using var lease = LockSettings();
+
+                var current = LoadCore(true);
+
+                return current;
+            }
+
+            var migrated = LegacyProjects.Read(rootElement);
+
+            RecoveryBackup.Create(FilePath);
+
+            Save(migrated);
+
+            return migrated;
+        }
 
         if (rootElement.ValueKind != JsonValueKind.Object)
         {
@@ -70,6 +104,40 @@ internal sealed class ProjectStore(string root) : IProjectStore
         return projects;
     }
 
+    /// <summary>Backs up unreadable settings before starting a new project list.</summary>
+    public void ResetInvalidSettings()
+    {
+        using var lease = LockSettings();
+
+        try
+        {
+            LoadCore(true);
+        }
+        catch (Exception error) when (IsInvalidSettings(error))
+        {
+            RecoveryBackup.Create(FilePath);
+
+            Save([]);
+
+            return;
+        }
+
+        throw new InvalidOperationException("Project settings are already readable. Reload them first.");
+    }
+
+    private static bool IsInvalidSettings(Exception error)
+    {
+        bool invalid = error switch
+        {
+            InvalidDataException or JsonException => true,
+            KeyNotFoundException or InvalidOperationException => true,
+            FormatException => true,
+            _ => false
+        };
+
+        return invalid;
+    }
+
     private static void ValidateEntry(JsonElement entry)
     {
         bool hasFolder = entry.TryGetProperty("Folder", out var folder) && folder.ValueKind == JsonValueKind.String;
@@ -84,6 +152,8 @@ internal sealed class ProjectStore(string root) : IProjectStore
         {
             throw new InvalidDataException("Incomplete project permissions. Restore the backup or select access in a new settings file.");
         }
+
+        LegacyProjects.ValidateFolder(folder.GetString()!);
     }
 
     private static bool IsNamedAccess(JsonElement access)
@@ -119,7 +189,7 @@ internal sealed class ProjectStore(string root) : IProjectStore
 
         using var lease = LockSettings();
 
-        var projects = Load();
+        var projects = LoadCore(true);
 
         var existing = projects.FirstOrDefault(p => WorkspaceProject.SameFolder(p.Folder, full));
 
@@ -140,7 +210,7 @@ internal sealed class ProjectStore(string root) : IProjectStore
     {
         using var lease = LockSettings();
 
-        var projects = Load();
+        var projects = LoadCore(true);
 
         int index = Array.FindIndex(projects, p => WorkspaceProject.SameFolder(p.Folder, project.Folder));
 
@@ -164,7 +234,7 @@ internal sealed class ProjectStore(string root) : IProjectStore
     {
         using var lease = LockSettings();
 
-        Save(Load().Where(p => !WorkspaceProject.SameFolder(p.Folder, folder)).ToArray());
+        Save(LoadCore(true).Where(p => !WorkspaceProject.SameFolder(p.Folder, folder)).ToArray());
     }
 
     private FileStream LockSettings()

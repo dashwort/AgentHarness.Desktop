@@ -1,5 +1,6 @@
 using AgentHarness.Workspace.Services;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text;
 using AgentHarness.Chat.Models;
 
@@ -22,7 +23,14 @@ internal sealed class ChatStore(string root) : IChatStore
     public IReadOnlyList<string> Warnings => _warnings;
 
     /// <summary>Loads a conversation by its identifier.</summary>
-    public async Task<ChatConversation> LoadAsync(string id, CancellationToken token = default)
+    public Task<ChatConversation> LoadAsync(string id, CancellationToken token = default)
+    {
+        var task = LoadCoreAsync(id, false, token);
+
+        return task;
+    }
+
+    private async Task<ChatConversation> LoadCoreAsync(string id, bool locked, CancellationToken token)
     {
         var path = FilePath(id);
 
@@ -31,13 +39,17 @@ internal sealed class ChatStore(string root) : IChatStore
             throw new InvalidDataException("The conversation is too large.");
         }
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, true);
+        string json;
 
-        using var reader = new StreamReader(stream);
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 4096, true))
+        using (var reader = new StreamReader(stream))
+        {
+            json = await reader.ReadToEndAsync(token);
+        }
 
-        var json = await reader.ReadToEndAsync(token);
+        string? migrated = MigrateLegacyAccess(json);
 
-        var chat = JsonSerializer.Deserialize<ChatConversation>(json, Json)
+        var chat = JsonSerializer.Deserialize<ChatConversation>(migrated ?? json, Json)
             ?? throw new InvalidDataException("The conversation is empty.");
 
         if (chat.Id != id || !IsValid(chat))
@@ -45,7 +57,118 @@ internal sealed class ChatStore(string root) : IChatStore
             throw new InvalidDataException("The conversation is invalid.");
         }
 
+        if (migrated != null)
+        {
+            if (!locked)
+            {
+                using var lease = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+
+                if (await File.ReadAllTextAsync(path, token) != json)
+                {
+                    throw new IOException("The conversation changed during recovery. Reload it.");
+                }
+
+                RecoveryBackup.Replace(path, migrated);
+            }
+            else
+            {
+                RecoveryBackup.Replace(path, migrated);
+            }
+        }
+
         return chat;
+    }
+
+    private static string? MigrateLegacyAccess(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        var root = document.RootElement;
+
+        ValidateProperties(root);
+
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("options", out var settingsElement))
+        {
+            ValidateProperties(settingsElement);
+        }
+
+        if (!TryGetLegacyAccess(root, out var access))
+        {
+            return null;
+        }
+
+        if (!access.TryGetInt32(out int value) || value is < 0 or > 2)
+        {
+            throw new InvalidDataException("Unknown legacy conversation access.");
+        }
+
+        var node = JsonNode.Parse(json)!;
+
+        var settings = node["options"]!.AsObject();
+
+        foreach (string name in settings.Select(property => property.Key).ToArray())
+        {
+            bool commands = name.Equals("commandsEnabled", StringComparison.OrdinalIgnoreCase);
+
+            bool review = name.Equals("reviewFiles", StringComparison.OrdinalIgnoreCase);
+
+            if (commands || review)
+            {
+                settings.Remove(name);
+            }
+        }
+
+        settings["access"] = value == 0 ? "ReadOnly" : "Project";
+
+        settings["commandsEnabled"] = false;
+
+        settings["reviewFiles"] = true;
+
+        string migrated = node.ToJsonString();
+
+        return migrated;
+    }
+
+    private static void ValidateProperties(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!names.Add(property.Name))
+            {
+                throw new InvalidDataException("Ambiguous conversation properties.");
+            }
+        }
+    }
+
+    private static bool TryGetLegacyAccess(JsonElement root, out JsonElement access)
+    {
+        access = default;
+
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var version))
+        {
+            return false;
+        }
+
+        if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int schema) || schema != 1)
+        {
+            return false;
+        }
+
+        if (!root.TryGetProperty("options", out var options) || options.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        bool found = options.TryGetProperty("access", out access) && access.ValueKind == JsonValueKind.Number;
+
+        return found;
     }
 
     /// <summary>Lists saved conversations in most recent order, skipping unreadable files.</summary>
@@ -97,7 +220,7 @@ internal sealed class ChatStore(string root) : IChatStore
 
         if (File.Exists(path))
         {
-            var previous = await LoadAsync(chat.Id, token);
+            var previous = await LoadCoreAsync(chat.Id, true, token);
 
             revision = previous.Revision;
         }
@@ -143,7 +266,7 @@ internal sealed class ChatStore(string root) : IChatStore
 
         using var lease = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
 
-        var previous = await LoadAsync(chat.Id, token);
+        var previous = await LoadCoreAsync(chat.Id, true, token);
 
         if (previous.Revision != chat.Revision)
         {
@@ -205,7 +328,9 @@ internal sealed class ChatStore(string root) : IChatStore
 
         bool formatError = error is JsonException or ArgumentException;
 
-        bool unreadable = fileError || formatError;
+        bool accessError = error is UnauthorizedAccessException;
+
+        bool unreadable = fileError || formatError || accessError;
 
         return unreadable;
     }

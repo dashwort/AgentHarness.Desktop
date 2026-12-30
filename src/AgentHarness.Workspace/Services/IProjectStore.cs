@@ -6,6 +6,8 @@ internal interface IProjectStore
 {
     WorkspaceProject[] Load();
 
+    void ResetInvalidSettings();
+
     WorkspaceProject Add(string folder);
 
     void Update(WorkspaceProject expected, WorkspaceProject project);
