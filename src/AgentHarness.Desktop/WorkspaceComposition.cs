@@ -35,6 +35,10 @@ internal sealed class WorkspaceComposition
 
         Drafts = new(State, new DesktopUiState(new ChatUiStateStore(home)), dialogs);
 
+        Plans = new(State);
+
+        window.PlanLayout.Click += (_, _) => window.Run(() => Plans.SetPlanExpandedAsync(State.SelectedOptions?.PlanExpanded == false));
+
         Connections = new(State, dialogs, providers);
 
         Connections.ReadSettings();
@@ -44,6 +48,8 @@ internal sealed class WorkspaceComposition
         Projects = new(State, projects, dialogs, runtime);
 
         Conversations = new(State, projects, dialogs, Drafts, Navigation);
+
+        Actions = new(State, Navigation, dialogs, Conversations);
 
         var runs = new RunViewModel(State, Drafts, operation => window.DispatcherQueue.TryEnqueue(() => operation()), projects, runtime);
 
@@ -60,7 +66,17 @@ internal sealed class WorkspaceComposition
         _timer.Tick += (_, _) => runs.Drain();
     }
 
+    internal ProjectActions Actions
+    {
+        get;
+    }
+
     internal WorkspaceViewModel State
+    {
+        get;
+    }
+
+    internal TaskPlanViewModel Plans
     {
         get;
     }

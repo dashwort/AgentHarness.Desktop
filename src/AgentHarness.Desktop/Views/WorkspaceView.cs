@@ -1,5 +1,4 @@
 using AgentHarness.Chat.Models;
-using AgentHarness.Domain;
 using AgentHarness.Desktop.Controls;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
@@ -11,6 +10,8 @@ namespace AgentHarness.Desktop.Views;
 internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state, DraftViewModel drafts,
     ConnectionViewModel connections, NavigationViewModel navigation, TranscriptView transcript)
 {
+    private readonly TaskPlanView _plan = new(window);
+
     internal void Bind()
     {
         transcript.Bind();
@@ -58,6 +59,8 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
         {
             var items = navigation.Items(window.SearchBox.Text.Trim());
 
+            RenderLibrary();
+
             window.ChatList.ItemsSource = items;
 
             window.ChatList.SelectedItem = items.FirstOrDefault(item => item.ChatId != null && item.ChatId == state.Selected);
@@ -65,6 +68,43 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
         finally
         {
             state.Refreshing = false;
+        }
+    }
+
+    private void RenderLibrary()
+    {
+        var library = navigation.ProjectLibrary;
+
+        window.ProjectHome.Visibility = library.Visible ? Visibility.Visible : Visibility.Collapsed;
+
+        window.ChatPane.Visibility = library.Visible ? Visibility.Collapsed : Visibility.Visible;
+
+        window.Inspector.Visibility = library.Visible ? Visibility.Collapsed : Visibility.Visible;
+
+        if (!library.Visible)
+        {
+            window.ProjectCards.ItemsSource = null;
+
+            return;
+        }
+
+        window.LibraryTitle.Text = library.Archived ? "Archived projects" : "All projects";
+
+        window.ArchiveToggle.Content = library.Archived ? "All projects" : "Archived";
+
+        string query = window.SearchBox.Text.Trim();
+
+        var cards = library.Cards(query);
+
+        window.ProjectCards.ItemsSource = cards;
+
+        window.LibraryEmpty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        window.LibraryEmpty.Text = library.Archived ? "No archived projects" : "Choose New project to open or create a folder.";
+
+        if (query.Length > 0)
+        {
+            window.LibraryEmpty.Text = "No matching projects or chats";
         }
     }
 
@@ -76,6 +116,10 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
         }
 
         window.ChatTitle.Text = chat.Title;
+
+        window.ChatFolder.Text = chat.Workspace;
+
+        Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(window.ChatFolder, chat.Workspace);
 
         window.WorkspaceLabel.Text = "Choose folder";
 
@@ -100,6 +144,8 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
 
     private void RenderEmpty()
     {
+        navigation.ProjectLibrary.Show();
+
         window.ChatTitle.Text = "Select a project";
 
         window.WorkspaceLabel.Text = "Choose a folder";
@@ -163,42 +209,7 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
 
         window.Inspector.Show(run.Message, run.Options);
 
-        ShowPlan(chat.Options.PlanVisible, run.Message?.Plan);
-    }
-
-    private void ShowPlan(bool visible, TaskPlan? plan)
-    {
-        window.PlanToggle.IsChecked = visible;
-
-        window.PlanPanel.Children.Clear();
-
-        window.PlanPanel.Visibility = Visibility.Collapsed;
-
-        if (!visible || plan == null)
-        {
-            return;
-        }
-
-        window.PlanPanel.Visibility = Visibility.Visible;
-
-        window.PlanPanel.Children.Add(Ui.Text("Task plan", 14));
-
-        for (int index = 0; index < plan.Items.Length; index++)
-        {
-            string marker = index.CompareTo(plan.Cursor) switch
-            {
-                < 0 => "✓",
-                0 => "▶",
-                _ => "□"
-            };
-
-            window.PlanPanel.Children.Add(Ui.Text(marker + " " + plan.Items[index], 12, true));
-        }
-
-        if (plan.Blocker != null)
-        {
-            window.PlanPanel.Children.Add(Ui.Text(plan.Blocker, 11, true));
-        }
+        _plan.Render(chat, run);
     }
 
     private void UpdateSendState(SendButtonViewModel button)

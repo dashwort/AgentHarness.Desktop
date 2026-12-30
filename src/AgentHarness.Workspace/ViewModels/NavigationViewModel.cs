@@ -7,6 +7,8 @@ namespace AgentHarness.Workspace.ViewModels;
 internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStore projects, IWorkspaceDialogs dialogs,
     DraftViewModel drafts, ConnectionViewModel connections)
 {
+    internal ProjectLibraryViewModel ProjectLibrary { get; } = new(state, projects, drafts);
+
     internal async Task InitializeAsync()
     {
         await state.Library.LoadAsync();
@@ -15,37 +17,24 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
 
         var preferences = await drafts.RestoreUiStateAsync();
 
-        state.Selected = preferences?.Selected;
+        var selected = state.Library.All.FirstOrDefault(chat => chat.Id == preferences?.Selected);
 
-        if (state.Selected == null || !state.Library.All.Any(chat => chat.Id == state.Selected))
+        if (selected != null && state.FindProject(selected.Workspace) != null)
         {
-            state.Selected = state.Library.All.FirstOrDefault()?.Id;
-        }
+            state.Selected = selected.Id;
 
-        if (state.Selected == null && state.Projects.Length > 0)
-        {
-            state.Workspace = state.Projects[0].Folder;
-
-            await NewAsync();
-        }
-        else if (state.Selected == null)
-        {
-            state.RefreshList();
-
-            state.Clear();
-        }
-        else
-        {
-            state.Workspace = state.Library.Get(state.Selected).Workspace;
-
-            state.RefreshList();
+            state.Workspace = selected.Workspace;
 
             drafts.RestoreDraft();
 
             state.Refresh();
-
-            _ = connections.CheckSelectionAsync();
         }
+        else
+        {
+            state.Clear();
+        }
+
+        ProjectLibrary.Show();
 
         if (state.Library.Warnings.Count > 0)
         {
@@ -114,7 +103,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
 
     internal void Filter()
     {
-        if (state.Selected == null || state.Refreshing)
+        if (state.Refreshing)
         {
             return;
         }
@@ -122,61 +111,16 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
         state.RefreshList();
     }
 
-    internal async Task SelectAsync(ProjectNavItem nav)
+    internal void Select(ProjectNavItem nav)
     {
-        if (state.Refreshing)
+        if (nav.ChatId == null)
         {
-            return;
-        }
-
-        if (nav.IsProject)
-        {
-            var first = state.Library.All.FirstOrDefault(chat => WorkspaceProject.SameFolder(chat.Workspace, nav.Workspace));
-
-            if (first == null)
-            {
-                drafts.StoreDraft();
-
-                state.Workspace = nav.Workspace;
-
-                state.Selected = null;
-
-                await NewAsync();
-
-                return;
-            }
-
-            nav = nav with
-            {
-                ChatId = first.Id
-            };
-        }
-
-        if (nav.ChatId == state.Selected || nav.ChatId == null)
-        {
-            state.RefreshList();
+            ProjectLibrary.Toggle(nav.Workspace);
 
             return;
         }
 
-        var chat = state.Library.Get(nav.ChatId);
-
-        drafts.StoreDraft();
-
-        drafts.MarkUiChanged();
-
-        state.Selected = chat.Id;
-
-        state.Workspace = chat.Workspace;
-
-        drafts.RestoreDraft();
-
-        state.Refresh();
-
-        if (!state.Runs.ContainsKey(chat.Id))
-        {
-            _ = connections.CheckSelectionAsync();
-        }
+        SwitchTo(nav.ChatId);
     }
 
     internal async Task NewAsync()
@@ -188,13 +132,21 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
             return;
         }
 
-        drafts.StoreDraft();
+        await NewInAsync(state.Workspace);
+    }
+
+    internal async Task NewInAsync(string folder)
+    {
+        if (state.FindProject(folder) == null || !projects.Exists(folder))
+        {
+            throw new DirectoryNotFoundException("The project folder is unavailable.");
+        }
 
         connections.ReadSettings();
 
         var options = connections.Defaults();
 
-        var chat = ChatConversation.Create("New chat", state.Workspace, options.Model) with
+        var chat = ChatConversation.Create("New chat", folder, options.Model) with
         {
             Options = options
         };
@@ -222,6 +174,14 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
 
         var project = projects.Add(folder);
 
+        if (project.Archived)
+        {
+            projects.Update(project, project with
+            {
+                Archived = false
+            });
+        }
+
         state.Projects = projects.Load();
 
         var existing = state.Library.All.FirstOrDefault(c => WorkspaceProject.SameFolder(c.Workspace, project.Folder));
@@ -235,13 +195,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
             return;
         }
 
-        drafts.StoreDraft();
-
-        state.Workspace = project.Folder;
-
-        state.Selected = null;
-
-        await NewAsync();
+        await NewInAsync(project.Folder);
     }
 
     internal void SwitchTo(string id)
@@ -253,6 +207,8 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
         state.Selected = id;
 
         state.Workspace = state.Library.Get(id).Workspace;
+
+        ProjectLibrary.Open(state.Workspace);
 
         state.RefreshList();
 
@@ -268,30 +224,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
 
     internal IReadOnlyList<ProjectNavItem> Items(string query)
     {
-        var items = new List<ProjectNavItem>();
-
-        foreach (var project in state.Projects)
-        {
-            var chats = state.Library.All.Where(c => WorkspaceProject.SameFolder(c.Workspace, project.Folder)).ToArray();
-
-            bool matches = project.Folder.Contains(query, StringComparison.OrdinalIgnoreCase);
-
-            var visible = chats.Where(c => matches || c.Title.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
-
-            if (!matches && visible.Length == 0)
-            {
-                continue;
-            }
-
-            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(project.Folder));
-
-            items.Add(new(project.Folder, null, "▱  " + name, project.Folder));
-
-            foreach (var chat in visible)
-            {
-                items.Add(new(project.Folder, chat.Id, chat.Title, ConversationLabels.ModelName(chat, state.Providers)));
-            }
-        }
+        var items = ProjectLibrary.Items(query, false, false);
 
         return items;
     }

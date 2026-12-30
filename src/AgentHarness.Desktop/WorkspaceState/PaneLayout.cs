@@ -82,7 +82,7 @@ internal sealed class PaneLayout(MainWindow window)
         Apply();
     }
 
-    private void Apply()
+    internal void Apply()
     {
         bool showNav = _navOpen && !_layout.SidebarOverlay;
 
@@ -94,7 +94,7 @@ internal sealed class PaneLayout(MainWindow window)
 
         Place(window.Navigation, _navOpen, _layout.SidebarOverlay, _layout.SidebarWidth, false);
 
-        Place(window.InspectorPane, _inspectorOpen, _layout.InspectorOverlay, _layout.InspectorWidth, true);
+        Place(window.InspectorPane, _inspectorOpen && window.ProjectHome.Visibility != Visibility.Visible, _layout.InspectorOverlay, _layout.InspectorWidth, true);
     }
 
     private static void Place(FrameworkElement pane, bool open, bool overlay, double width, bool right)

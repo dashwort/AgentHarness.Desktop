@@ -27,6 +27,9 @@ public record ChatModelOptions(string Provider = "ollama", string Model = "",
     /// <summary>Gets whether the task plan is shown in Studio.</summary>
     public bool PlanVisible { get; init; } = true;
 
+    /// <summary>Shows the full timeline instead of the compact current step.</summary>
+    public bool PlanExpanded { get; init; } = true;
+
     /// <summary>Gets the effort supported by the selected endpoint and model.</summary>
     public string SelectedEffort => ReasoningLevels.Select(this);
 

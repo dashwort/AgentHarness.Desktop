@@ -356,28 +356,6 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
         return true;
     }
 
-    internal async Task SetPlanVisibleAsync(bool visible)
-    {
-        if (state.Selected == null)
-        {
-            return;
-        }
-
-        var chat = state.Library.Get(state.Selected);
-
-        state.Library.Put(chat with
-        {
-            Options = chat.Options with
-            {
-                PlanVisible = visible
-            }
-        });
-
-        state.UpdateIndicators(state.Library.Get(chat.Id));
-
-        await state.Library.SaveAsync(chat.Id);
-    }
-
     internal async Task UpdateReasoningAsync(string? effort, ProgressDetail progress)
     {
         if (state.Selected == null)

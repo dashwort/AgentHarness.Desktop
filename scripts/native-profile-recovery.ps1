@@ -66,12 +66,29 @@ try {
             model = 'example'; messages = @(); revision = 1; updated = [DateTimeOffset]::UtcNow.ToString('o')
             options = @{ provider = 'ollama'; model = 'example'; access = 1 }
         }
+        if ($i -eq 0) {
+            $plan = @{ items = @('Inspect files','Build changes','Run tests'); cursor = 1; blocker = 'Missing project file' }
+            $chat.messages = @(@{ role = 1; text = 'Review needed'; activities = @(); plan = $plan })
+        }
         $chat | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $chats "$id.json") -Encoding utf8
     }
 
     Start-Studio
     $null = Wait-Control 'Legacy chat 0'
     $null = Wait-Control 'Legacy chat 1'
+    Invoke-Control 'Open chat Legacy chat 0'
+    foreach ($name in @('1 of 3 complete', 'Done', 'Blocked', 'Queued', 'Missing project file')) {
+        $null = Wait-Control $name
+    }
+    Invoke-Control 'Collapse task plan'
+    $null = Wait-Control 'Expand task plan'
+    $null = Wait-Control '1/3'
+    $null = Wait-Control 'Missing project file'
+    if (Find-Control 'Queued') { throw 'Collapsed plan still shows queued steps.' }
+    Invoke-Control 'Expand task plan'
+    $null = Wait-Control 'Queued'
+    Write-Output 'PASS task timeline, compact step counter and blocker'
+    $null = Wait-Control 'Model and reasoning settings'
     Invoke-Control 'Settings'
     $null = Wait-Control 'Open settings file'
     Invoke-Control 'Cancel'

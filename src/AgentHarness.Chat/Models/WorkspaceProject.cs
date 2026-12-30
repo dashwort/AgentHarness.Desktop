@@ -4,6 +4,24 @@ namespace AgentHarness.Chat.Models;
 /// <summary>A folder and its shared chat settings.</summary>
 public record WorkspaceProject(string Folder)
 {
+    /// <summary>Optional label independent of the folder name.</summary>
+    public string? DisplayName
+    {
+        get; init;
+    }
+
+    /// <summary>Shows the project before other folders.</summary>
+    public bool Pinned
+    {
+        get; init;
+    }
+
+    /// <summary>Hides a project without removing conversations.</summary>
+    public bool Archived
+    {
+        get; init;
+    }
+
     /// <summary>Gets the project's approval mode.</summary>
     public Profile Access
     {

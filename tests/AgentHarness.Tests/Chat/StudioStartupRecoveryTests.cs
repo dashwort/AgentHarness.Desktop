@@ -10,6 +10,104 @@ namespace AgentHarness.Tests.Chat;
 public class StudioStartupRecoveryTests
 {
     [Fact]
+    public async Task ProjectLibraryKeepsChatsGroupedThroughRenamePinAndArchive()
+    {
+        var root = Directory.CreateTempSubdirectory();
+
+        try
+        {
+            string home = Path.Combine(root.FullName, "settings");
+
+            var store = new ProjectStore(home);
+
+            store.Add(root.CreateSubdirectory("first").FullName);
+
+            var second = store.Add(root.CreateSubdirectory("second").FullName);
+
+            var providers = new ProviderDirectory(new ProviderSettings(home));
+
+            var state = new WorkspaceViewModel(home, new ChatLibrary(new ChatStore(Path.Combine(home, "chats"))), providers);
+
+            var dialogs = new PausedDialogs();
+
+            var drafts = new DraftViewModel(state, new DesktopUiState(new ChatUiStateStore(home)), dialogs);
+
+            var connections = new ConnectionViewModel(state, dialogs, providers);
+
+            var nav = new NavigationViewModel(state, store, dialogs, drafts, connections);
+
+            await nav.InitializeAsync();
+
+            Assert.True(nav.ProjectLibrary.Visible);
+
+            Assert.Empty(state.Library.All);
+
+            Assert.Equal("second", nav.Items("")[1].ToString());
+
+            Assert.Equal(2, nav.ProjectLibrary.Cards("").Count);
+
+            await nav.NewInAsync(second.Folder);
+
+            connections.Stop();
+
+            Assert.False(nav.ProjectLibrary.Visible);
+
+            Assert.Equal(second.Folder, state.SelectedChat!.Workspace);
+
+            VerifyManagement(nav, store, state);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    private static void VerifyManagement(NavigationViewModel nav, ProjectStore store, WorkspaceViewModel state)
+    {
+        var first = state.Projects[0];
+
+        var second = state.Projects[1];
+
+        nav.ProjectLibrary.Change(second, second with
+        {
+            DisplayName = "Studio",
+            Pinned = true
+        });
+
+        Assert.Equal("Studio", nav.Items("")[0].Title);
+
+        Assert.Equal(state.Selected, nav.Items("Studio")[1].ChatId);
+
+        nav.ProjectLibrary.Toggle(second.Folder);
+
+        Assert.Equal(2, nav.Items("").Count);
+
+        Assert.Equal(2, nav.Items("New chat").Count);
+
+        var pinned = store.Load().Single(project => project.Pinned);
+
+        nav.ProjectLibrary.Change(pinned, pinned with
+        {
+            Archived = true
+        });
+
+        Assert.Null(state.Selected);
+
+        Assert.Equal(first.Folder, Assert.Single(nav.Items("")).Workspace);
+
+        Assert.Single(state.Library.All);
+
+        var archived = store.Load().Single(project => project.Archived);
+
+        nav.ProjectLibrary.Change(archived, archived with
+        {
+            Archived = false
+        });
+
+        Assert.Equal(2, nav.Items("Studio").Count);
+    }
+
+    [Fact]
     public async Task UnsupportedProjectsOfferRecoveryAndAllowRetry()
     {
         var root = Directory.CreateTempSubdirectory();

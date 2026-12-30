@@ -143,7 +143,7 @@ internal sealed class WorkspaceViewModel(string folder, ChatLibrary library, IPr
 
     internal WorkspaceProject? FindProject(string folder)
     {
-        var project = Projects.FirstOrDefault(p => WorkspaceProject.SameFolder(p.Folder, folder));
+        var project = Projects.FirstOrDefault(p => !p.Archived && WorkspaceProject.SameFolder(p.Folder, folder));
 
         return project;
     }

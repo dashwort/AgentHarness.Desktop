@@ -50,6 +50,8 @@ public sealed partial class MainWindow : Window
 
         _workspace = new(this);
 
+        _workspace.State.NavigationChanged += _panes.Apply;
+
         Root.Loaded += (_, _) => Run(_workspace.InitializeAsync);
 
         Closed += (_, _) => _workspace.StopAll();
@@ -70,24 +72,76 @@ public sealed partial class MainWindow : Window
         _workspace?.Navigation.Filter();
     }
 
-    private void ChatList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void Home_Click(object sender, RoutedEventArgs e)
     {
-        if (_workspace != null && ChatList.SelectedItem is ProjectNavItem item)
+        _panes?.CloseOverlays();
+
+        SearchBox.Text = "";
+
+        _workspace?.Navigation.ProjectLibrary.Show();
+    }
+
+    private void Archive_Click(object sender, RoutedEventArgs e)
+    {
+        var library = _workspace!.Navigation.ProjectLibrary;
+
+        SearchBox.Text = "";
+
+        library.Show(!library.Archived);
+    }
+
+    private void ChatList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ProjectNavItem item)
         {
-            Run(() => _workspace.Navigation.SelectAsync(item));
+            OpenItem(item);
         }
+    }
+
+    private void OpenChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ProjectNavItem item })
+        {
+            OpenItem(item);
+        }
+    }
+
+    private void OpenItem(ProjectNavItem item)
+    {
+        if (!item.IsProject)
+        {
+            _panes?.CloseOverlays();
+        }
+
+        Run(() => _workspace!.Actions.SelectAsync(item));
     }
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
     {
+        _panes?.CloseOverlays();
+
+        SearchBox.Text = "";
+
         Run(() => _workspace!.Navigation.NewProjectAsync());
     }
 
-    private void NavDelete_Click(object sender, RoutedEventArgs e)
+    private void ProjectChat_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: ProjectNavItem item })
         {
-            Run(() => _workspace!.Conversations.DeleteNavigationAsync(item));
+            _panes?.CloseOverlays();
+
+            SearchBox.Text = "";
+
+            Run(() => _workspace!.Actions.OpenAsync(item));
+        }
+    }
+
+    private void NavAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ProjectNavItem item } button)
+        {
+            _workspace!.Actions.Show(button, item, Run);
         }
     }
 
@@ -289,7 +343,7 @@ public sealed partial class MainWindow : Window
 
     private void PlanToggle_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.Connections.SetPlanVisibleAsync(PlanToggle.IsChecked == true));
+        Run(() => _workspace!.Plans.SetPlanVisibleAsync(PlanToggle.IsChecked == true));
     }
 
     private void Root_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -351,7 +405,7 @@ public sealed partial class MainWindow : Window
         return down;
     }
 
-    private async void Run(Func<Task> operation)
+    internal async void Run(Func<Task> operation)
     {
         try
         {

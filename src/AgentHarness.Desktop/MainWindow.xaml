@@ -48,28 +48,33 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <Button Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="New_Click" AutomationProperties.AutomationId="NewChat" AutomationProperties.Name="{x:Bind local:DesktopXamlText.NewChat}">
+          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="Home_Click" AutomationProperties.AutomationId="AllProjects" AutomationProperties.Name="All projects">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <FontIcon Glyph="&#xE710;" FontSize="15" />
-              <TextBlock Text="{x:Bind local:DesktopXamlText.NewChat}" FontWeight="SemiBold" />
+              <FontIcon Glyph="&#xE80F;" FontSize="15" />
+              <TextBlock Text="All projects" FontWeight="SemiBold" />
             </StackPanel>
           </Button>
           <TextBox x:FieldModifier="internal" x:Name="SearchBox" Grid.Row="1" PlaceholderText="{x:Bind local:DesktopXamlText.SearchChats}" TextChanged="Search_TextChanged" AutomationProperties.AutomationId="SearchChats" AutomationProperties.Name="{x:Bind local:DesktopXamlText.SearchChats}" />
-          <TextBlock Grid.Row="2" Text="{x:Bind local:DesktopXamlText.ConversationsHeading}" FontSize="11" FontWeight="SemiBold" CharacterSpacing="90" Foreground="{ThemeResource MutedBrush}" Margin="4,4,0,0" />
-          <ListView x:FieldModifier="internal" x:Name="ChatList" Grid.Row="3" SelectionChanged="ChatList_SelectionChanged" SelectionMode="Single" IsItemClickEnabled="False" AutomationProperties.AutomationId="ChatList" AutomationProperties.Name="{x:Bind local:DesktopXamlText.Conversations}">
+          <TextBlock Grid.Row="2" Text="PROJECTS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="90" Foreground="{ThemeResource MutedBrush}" Margin="4,4,0,0" />
+          <ListView x:FieldModifier="internal" x:Name="ChatList" Grid.Row="3" ItemClick="ChatList_ItemClick" SelectionMode="Single" IsItemClickEnabled="True" AutomationProperties.AutomationId="ChatList" AutomationProperties.Name="{x:Bind local:DesktopXamlText.Conversations}">
             <ListView.ItemTemplate>
               <DataTemplate>
-                <Grid Margin="{Binding Indent}" ColumnSpacing="3">
+                <Grid Margin="{Binding Indent}" ColumnSpacing="4" ToolTipService.ToolTip="{Binding Subtitle}">
                   <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <StackPanel Padding="0,8" Spacing="3">
-                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource InkBrush}" FontSize="14" />
-                    <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{ThemeResource MutedBrush}" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                  <Button Grid.Column="1" Tag="{Binding}" Click="NavDelete_Click" ToolTipService.ToolTip="{Binding DeleteLabel}" AutomationProperties.Name="{Binding DeleteLabel}" Padding="5" VerticalAlignment="Center" Background="Transparent" BorderThickness="0">
-                    <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                  <FontIcon Glyph="{Binding Marker}" Foreground="{ThemeResource MutedBrush}" FontSize="11" />
+                  <FontIcon Grid.Column="1" Visibility="{Binding AddVisibility}" Glyph="{Binding Icon}" Foreground="{ThemeResource AccentInkBrush}" FontSize="15" />
+                  <TextBlock Grid.Column="2" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource InkBrush}" FontSize="13" />
+                  <Button Grid.Column="3" Tag="{Binding}" Visibility="{Binding AddVisibility}" Click="ProjectChat_Click" AutomationProperties.Name="New chat" ToolTipService.ToolTip="New chat" Padding="5" Background="Transparent" BorderThickness="0">
+                    <FontIcon Glyph="&#xE710;" FontSize="13" />
+                  </Button>
+                  <Button Grid.Column="4" Tag="{Binding}" Click="NavAction_Click" ToolTipService.ToolTip="{Binding ActionLabel}" AutomationProperties.Name="{Binding ActionLabel}" Padding="5" Background="Transparent" BorderThickness="0">
+                    <FontIcon Glyph="{Binding ActionGlyph}" FontSize="13" />
                   </Button>
                 </Grid>
               </DataTemplate>
@@ -86,7 +91,7 @@
           </Button>
         </Grid>
       </Border>
-      <Grid Grid.Column="1" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,1,0,0">
+      <Grid x:FieldModifier="internal" x:Name="ChatPane" Visibility="Collapsed" Grid.Column="1" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,1,0,0">
         <Grid.RowDefinitions>
           <RowDefinition Height="68" />
           <RowDefinition Height="*" />
@@ -104,6 +109,7 @@
             <FontIcon Glyph="&#xE700;" FontSize="16" />
           </Button>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <TextBlock x:FieldModifier="internal" x:Name="ChatFolder" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AccentInkBrush}" />
             <TextBlock x:FieldModifier="internal" x:Name="ChatTitle" Text="{x:Bind local:DesktopXamlText.NewChat}" FontSize="19" FontWeight="SemiBold" Foreground="{ThemeResource InkBrush}" TextTrimming="CharacterEllipsis" />
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Ellipse x:FieldModifier="internal" x:Name="StatusDot" Width="7" Height="7" Fill="{ThemeResource BrandBrush}" VerticalAlignment="Center" />
@@ -141,7 +147,22 @@
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
               <StackPanel Spacing="8">
-                <StackPanel x:FieldModifier="internal" x:Name="PlanPanel" Visibility="Collapsed" Spacing="3" AutomationProperties.Name="Task plan" />
+                <StackPanel x:FieldModifier="internal" x:Name="PlanPanel" Visibility="Collapsed" Spacing="6" AutomationProperties.Name="Task plan">
+                  <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Task plan" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock x:FieldModifier="internal" x:Name="PlanCount" Grid.Column="1" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource MutedBrush}" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" />
+                    <Button x:FieldModifier="internal" x:Name="PlanLayout" Grid.Column="2" Padding="8,3" AutomationProperties.AutomationId="PlanLayout" />
+                  </Grid>
+                  <ScrollViewer x:FieldModifier="internal" x:Name="PlanScroll" MaxHeight="174" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:FieldModifier="internal" x:Name="PlanSteps" Margin="0,0,10,0" />
+                  </ScrollViewer>
+                  <Border Height="1" Background="{ThemeResource LineBrush}" />
+                </StackPanel>
                 <StackPanel x:FieldModifier="internal" x:Name="ConnectionNotice" Visibility="Collapsed" Spacing="5">
                   <TextBlock x:FieldModifier="internal" x:Name="ConnectionText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                   <Button x:FieldModifier="internal" x:Name="ConnectionAction" HorizontalAlignment="Left" Click="Connection_Click" Content="Open Settings" AutomationProperties.AutomationId="ConnectionAction" />
@@ -183,6 +204,72 @@
       <Border x:FieldModifier="internal" x:Name="InspectorPane" Grid.Column="2" Background="{ThemeResource PaneBrush}" BorderBrush="{ThemeResource LineBrush}" BorderThickness="1,1,0,0">
         <local:InspectorView x:FieldModifier="internal" x:Name="Inspector" />
       </Border>
+      <Grid x:Name="ProjectHome" x:FieldModifier="internal" Grid.Column="1" Grid.ColumnSpan="2" Background="{ThemeResource CanvasBrush}" Padding="20" RowSpacing="16">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button Style="{StaticResource IconButtonStyle}" Click="NavToggle_Click" AutomationProperties.Name="Toggle projects">
+            <FontIcon Glyph="&#xE700;" FontSize="16" />
+          </Button>
+          <TextBlock x:Name="LibraryTitle" x:FieldModifier="internal" Grid.Column="1" Text="All projects" FontSize="22" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button x:Name="ArchiveToggle" x:FieldModifier="internal" Grid.Column="2" Content="Archived" Click="Archive_Click" />
+          <Button Grid.Column="3" Style="{StaticResource PrimaryButtonStyle}" Content="New project" Click="NewProject_Click" />
+        </Grid>
+        <TextBlock x:Name="LibraryEmpty" x:FieldModifier="internal" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource MutedBrush}" />
+        <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="ProjectCards" x:FieldModifier="internal" AutomationProperties.AutomationId="ProjectLibrary">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border CornerRadius="10" Background="{ThemeResource SurfaceBrush}" BorderBrush="{ThemeResource LineBrush}" BorderThickness="1" Padding="16" Margin="0,0,0,14">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <FontIcon Glyph="{Binding Project.Icon}" FontSize="22" Foreground="{ThemeResource AccentInkBrush}" />
+                      <StackPanel Grid.Column="1" ToolTipService.ToolTip="{Binding Project.Workspace}">
+                        <TextBlock Text="{Binding Project.Title}" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Project.Workspace}" Foreground="{ThemeResource MutedBrush}" TextWrapping="Wrap" FontSize="12" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Tag="{Binding Project}" Click="ProjectChat_Click" Content="{Binding Action}" />
+                      <Button Grid.Column="3" Visibility="{Binding ManageVisibility}" Tag="{Binding Project}" Click="NavAction_Click" AutomationProperties.Name="Manage project" Style="{StaticResource IconButtonStyle}">
+                        <FontIcon Glyph="&#xE712;" FontSize="16" />
+                      </Button>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Chats}" Margin="26,0,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Tag="{Binding}" AutomationProperties.Name="{Binding OpenLabel}" Click="OpenChat_Click" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <Grid ColumnSpacing="10">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                              </Grid.ColumnDefinitions>
+                              <FontIcon Glyph="&#xE8BD;" FontSize="13" Foreground="{ThemeResource MutedBrush}" />
+                              <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
     </Grid>
     <Border Grid.Row="2" Background="{ThemeResource PaneBrush}" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,0">
       <Grid>
