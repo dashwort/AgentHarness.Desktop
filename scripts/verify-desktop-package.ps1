@@ -17,6 +17,8 @@ try {
     $names = @($zip.Entries | ForEach-Object FullName)
     $required = @(
         'AgentHarness.Desktop.exe',
+        'Studio.ico',
+        'Studio.png',
         'AgentHarness.Desktop.pri',
         'App.xbf',
         'MainWindow.xbf',

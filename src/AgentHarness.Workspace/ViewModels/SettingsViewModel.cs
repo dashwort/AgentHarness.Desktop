@@ -8,8 +8,6 @@ internal sealed class SettingsViewModel(ChatModelOptions options, IConnectionSet
 {
     private CancellationTokenSource? _pending;
 
-    private (string Tag, string Endpoint)? _confirm;
-
     private string[] _models = [];
 
     private string _key = "";
@@ -33,8 +31,6 @@ internal sealed class SettingsViewModel(ChatModelOptions options, IConnectionSet
     internal string? Editing { get; private set; } = null;
 
     internal event Action<string>? StatusChanged;
-
-    internal event Action<string>? DownloadLabelChanged;
 
     internal event Action<string[], string?>? ModelsChanged;
 
@@ -111,17 +107,37 @@ internal sealed class SettingsViewModel(ChatModelOptions options, IConnectionSet
         }
     }
 
-    internal void ResetDownload()
+    internal string SuggestName(string template)
     {
-        _confirm = null;
+        string name = template;
 
-        DownloadLabelChanged?.Invoke("Download model");
+        int suffix = 2;
+
+        while (Profiles.Any(profile => profile.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            name = $"{template} {suffix++}";
+        }
+
+        return name;
+    }
+
+    internal void ValidateDraft()
+    {
+        if (Manage)
+        {
+            settings.ValidateName(_draft.Name, Editing);
+        }
+    }
+
+    internal bool CanSave(string model)
+    {
+        bool available = _models.Contains(model);
+
+        return available;
     }
 
     internal void Invalidate()
     {
-        ResetDownload();
-
         _pending?.Cancel();
 
         _pending = null;
@@ -216,100 +232,6 @@ internal sealed class SettingsViewModel(ChatModelOptions options, IConnectionSet
         ModelsChanged?.Invoke(names, selected);
     }
 
-    internal async Task DownloadAsync(string tag)
-    {
-        if (_pending != null)
-        {
-            _pending.Cancel();
-
-            return;
-        }
-
-        var profile = _draft;
-
-        if (!CanDownload(profile.Endpoint))
-        {
-            StatusChanged?.Invoke("Choose a local Ollama connection to download models.");
-
-            return;
-        }
-
-        if (_confirm != (tag, profile.Endpoint))
-        {
-            StatusChanged?.Invoke($"Download {tag} to {profile.Endpoint}?");
-
-            DownloadLabelChanged?.Invoke("Confirm download");
-
-            _confirm = (tag, profile.Endpoint);
-
-            return;
-        }
-
-        _confirm = null;
-
-        await PullAsync(profile, tag);
-    }
-
-    internal bool CanDownload(string address)
-    {
-        bool local = Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsLoopback;
-
-        bool supported = local && Profile.Provider == "ollama";
-
-        return supported;
-    }
-
-    private async Task PullAsync(ConnectionProfile profile, string tag)
-    {
-        using var source = new CancellationTokenSource();
-
-        _pending = source;
-
-        DownloadLabelChanged?.Invoke("Cancel download");
-
-        var progress = new Progress<string>(value =>
-        {
-            if (_pending == source)
-            {
-                StatusChanged?.Invoke(value);
-            }
-
-        });
-
-        try
-        {
-            await settings.DownloadAsync(profile, tag, progress, source.Token);
-
-            if (!source.IsCancellationRequested)
-            {
-                await RefreshAsync();
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            if (_pending == source)
-            {
-                StatusChanged?.Invoke("Download cancelled. Retry to resume.");
-            }
-        }
-        catch (Exception error)
-        {
-            if (_pending == source)
-            {
-                StatusChanged?.Invoke(settings.Describe(error, profile.Name));
-            }
-        }
-        finally
-        {
-            if (_pending == source)
-            {
-                _pending = null;
-
-                ResetDownload();
-            }
-        }
-    }
-
     internal ChatModelOptions Value
     {
         get; private set;
@@ -332,7 +254,7 @@ internal sealed class SettingsViewModel(ChatModelOptions options, IConnectionSet
     {
         var profile = _draft;
 
-        if (!_models.Contains(profile.Model))
+        if (!CanSave(profile.Model))
         {
             throw new ArgumentException("Test the connection and choose an available model.");
         }

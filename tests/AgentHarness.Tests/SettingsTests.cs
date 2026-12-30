@@ -21,55 +21,6 @@ public sealed class SettingsTests
         Assert.Throws<ArgumentException>(model.Commit);
     }
 
-    [Theory]
-    [InlineData("ollama", "https://example.org", 0)]
-    [InlineData("compatible", "http://localhost:8080", 0)]
-    [InlineData("ollama", "http://localhost:11434", 1)]
-    public async Task OnlyLocalOllamaSupportsConfirmedDownloads(string provider, string endpoint, int expected)
-    {
-        var settings = new TestConnectionSettings();
-
-        var model = new SettingsViewModel(new(), settings, false);
-
-        model.Select(new(Provider: provider, Endpoint: endpoint));
-
-        await model.DownloadAsync("tag");
-
-        Assert.Equal(0, settings.Downloads);
-
-        await model.DownloadAsync("tag");
-
-        Assert.Equal(expected, settings.Downloads);
-    }
-
-    [Fact]
-    public async Task LateDownloadErrorCannotReplaceNewConnectionStatus()
-    {
-        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var model = new SettingsViewModel(new(), new TestConnectionSettings { Pending = pending }, false);
-
-        string status = "";
-
-        model.StatusChanged += message => status = message;
-
-        model.Select(new());
-
-        await model.DownloadAsync("tag");
-
-        var transfer = model.DownloadAsync("tag");
-
-        model.Select(new("Other"));
-
-        await model.RefreshAsync();
-
-        pending.SetException(new IOException("old download"));
-
-        await transfer;
-
-        Assert.Contains("Connected", status);
-    }
-
     [Fact]
     public void SwitchingBackRestoresCurrentChatLimits()
     {

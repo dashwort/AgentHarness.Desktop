@@ -1,4 +1,5 @@
 using AgentHarness.StudioAdapters;
+using AgentHarness.StudioAdapters.Updates;
 using AgentHarness.Workspace.WorkspaceState;
 using AgentHarness.StudioAdapters.Persistence;
 using AgentHarness.StudioAdapters.Hosting;
@@ -13,6 +14,7 @@ namespace AgentHarness.Desktop;
 
 internal sealed class WorkspaceComposition
 {
+    private readonly UpdatePanel _updates;
     private readonly DispatcherQueueTimer _timer;
 
     internal WorkspaceComposition(MainWindow window)
@@ -20,8 +22,6 @@ internal sealed class WorkspaceComposition
         var (home, folder) = DesktopPaths.Resolve();
 
         var services = new StudioProviders(home);
-
-        var dialogs = new DesktopDialogs(window, services.Settings);
 
         var projects = new ProjectStore(home);
 
@@ -32,6 +32,10 @@ internal sealed class WorkspaceComposition
         var library = new ChatLibrary(new ChatStore(Path.Combine(home, "conversations")));
 
         State = new(folder, library, providers);
+
+        _updates = new(window, new DesktopUpdates(home), () => State.Runs.Count == 0);
+
+        var dialogs = new DesktopDialogs(window, services.Settings, _updates);
 
         Drafts = new(State, new DesktopUiState(new ChatUiStateStore(home)), dialogs);
 
@@ -121,11 +125,15 @@ internal sealed class WorkspaceComposition
         await Navigation.InitializeAsync();
 
         _timer.Start();
+
+        _updates.Start();
     }
 
     internal void StopAll()
     {
         _timer.Stop();
+
+        _updates.Stop();
 
         Connections.Stop();
 

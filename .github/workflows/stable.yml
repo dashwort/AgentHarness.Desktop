@@ -1,0 +1,55 @@
+name: Promote Studio to Stable
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Numeric Dev build ID from studio-dev-<id>
+        required: true
+        type: string
+      notes:
+        description: User-facing release notes
+        required: true
+        type: string
+
+permissions:
+  contents: write
+concurrency: studio-stable
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    environment: desktop-release
+    runs-on: windows-latest
+    env:
+      BUILD_ID: ${{ inputs.build }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve the exact Dev assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:BUILD_ID -notmatch '^[1-9][0-9]{0,16}$') { throw 'Invalid build number' }
+          $tag = "studio-dev-$env:BUILD_ID"
+          $latest = gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName'
+          if ($LASTEXITCODE) { throw 'Cannot check previous release' }
+          if ($latest -match '^studio-stable-(\d+)$' -and [long]$Matches[1] -ge [long]$env:BUILD_ID) { throw 'Stable cannot move backwards' }
+          gh release download $tag -D setup -p AgentHarness-Setup.exe -p update.json -p update.json.sig
+          if ($LASTEXITCODE) { throw 'Could not retrieve Dev release' }
+          $sha = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq '.sha'
+          if ($sha -notmatch '^[0-9a-f]{40}$') { throw 'Cannot resolve Dev commit' }
+          "DEV_SHA=$sha" >> $env:GITHUB_ENV
+      - name: Verify Dev signature and hash before signing Stable
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: ./scripts/sign-release.ps1 -Directory "$PWD/setup" -Channel Stable -Build $env:BUILD_ID -Version promoted -Notes $env:NOTES
+      - name: Publish Stable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content setup/update.json -Raw | ConvertFrom-Json).Version
+          gh release create "studio-stable-$env:BUILD_ID" setup/AgentHarness-Setup.exe setup/update.json setup/update.json.sig --target $env:DEV_SHA --latest --title "Studio $version" --notes "$env:NOTES"

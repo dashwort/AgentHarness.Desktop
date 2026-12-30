@@ -141,14 +141,25 @@ try {
     Open-NavigationIfHidden
     Start-Sleep -Milliseconds 600
     Invoke-Control 'Settings'
+    $null = Wait-Control 'Add connection'
+    Invoke-Control 'Updates'
+    $null = Wait-Control 'Download updates automatically'
+    Invoke-Control 'Settings file'
     $null = Wait-Control 'Open settings file'
-    $null = Wait-Control 'Connection'
-    $null = Wait-Control 'Cancel'
+    Invoke-Control 'Connections'
     if ($OllamaEndpoint) {
-        $null = Wait-Control 'Refresh models'
-        Invoke-Control 'Save'
+        Invoke-Control 'Edit connection'
+        Invoke-Control 'Test connection'
+        $null = Wait-Control 'Make default for new chats'
+        Invoke-Control 'Save changes'
     } else {
+        Invoke-Control 'Add connection'
+        $null = Wait-Control 'Test connection'
+        if ((Wait-Control 'Save connection').Current.IsEnabled) { throw 'Cannot save before testing.' }
+        if (Find-Control 'Download model') { throw 'Unexpected model downloader.' }
         Invoke-Control 'Cancel'
+        $null = Wait-Control 'Add connection'
+        Invoke-Control 'Done'
     }
     Start-Sleep -Milliseconds 550
     Invoke-Control 'New chat'
@@ -264,8 +275,8 @@ try {
     }
     Set-Control 'Message' 'Keep this draft while configuring Ollama'
     Invoke-Control 'Settings'
-    $null = Wait-Control 'Open settings file'
-    Invoke-Control 'Cancel'
+    $null = Wait-Control 'Add connection'
+    Invoke-Control 'Done'
     $editor = Wait-Control 'Message'
     $value = $editor.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
     if ($value -ne 'Keep this draft while configuring Ollama') { throw 'Settings lost the draft.' }
@@ -279,9 +290,10 @@ try {
         Start-Sleep -Milliseconds 450
         Set-Control 'Message' 'Retain this unsent draft'
         Invoke-Control 'Open Settings'
-        $null = Wait-Control 'Open settings file'
+        Invoke-Control 'Edit connection'
         $null = Wait-Control 'Test connection'
         Invoke-Control 'Cancel'
+        Invoke-Control 'Done'
         Start-Sleep -Milliseconds 450
         $box = Wait-Control 'Message'
         $draft = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value

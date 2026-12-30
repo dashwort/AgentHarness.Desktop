@@ -129,6 +129,53 @@ jobs:
           path: artifacts/desktop/*.zip*
           if-no-files-found: error
 
+      - name: Test release signing and promotion
+        shell: pwsh
+        run: ./scripts/test-release.ps1
+      - name: Build and smoke-test the Windows installer
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem artifacts/desktop/*.zip | Select-Object -First 1
+          ./scripts/build-installer.ps1 -Archive $zip.FullName -Build $env:GITHUB_RUN_ID
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-installer
+          path: artifacts/setup/AgentHarness-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  dev-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: windows-latest
+    environment: desktop-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Studio-installer
+          path: setup
+      - name: Sign Dev release
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $notes = git log -1 --format=%s
+          ./scripts/sign-release.ps1 -Directory "$PWD/setup" -Channel Dev -Build $env:GITHUB_RUN_ID -Version "$version.$env:GITHUB_RUN_ID" -Notes $notes
+      - name: Publish verified installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "studio-dev-$env:GITHUB_RUN_ID"
+          $release = Get-Content setup/update.json -Raw | ConvertFrom-Json
+          gh release create $tag setup/AgentHarness-Setup.exe setup/update.json setup/update.json.sig --target $env:GITHUB_SHA --prerelease --latest=false --title "Studio Dev $($release.Version)" --notes "$($release.Notes)"
+
   interactive-ui:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify

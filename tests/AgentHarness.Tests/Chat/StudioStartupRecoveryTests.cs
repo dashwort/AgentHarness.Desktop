@@ -10,6 +10,59 @@ namespace AgentHarness.Tests.Chat;
 public class StudioStartupRecoveryTests
 {
     [Fact]
+    public async Task AddingAnUnrelatedProviderDoesNotSwitchTheOpenChat()
+    {
+        var root = Directory.CreateTempSubdirectory();
+
+        try
+        {
+            string home = Path.Combine(root.FullName, "settings");
+
+            var store = new ProjectStore(home);
+
+            var project = store.Add(root.CreateSubdirectory("project").FullName);
+
+            var providers = new ProviderDirectory(new ProviderSettings(home));
+
+            var state = new WorkspaceViewModel(home, new ChatLibrary(new ChatStore(Path.Combine(home, "chats"))), providers);
+
+            var dialogs = new PausedDialogs();
+
+            var drafts = new DraftViewModel(state, new DesktopUiState(new ChatUiStateStore(home)), dialogs);
+
+            var connections = new ConnectionViewModel(state, dialogs, providers);
+
+            var nav = new NavigationViewModel(state, store, dialogs, drafts, connections);
+
+            await nav.InitializeAsync();
+
+            await nav.NewInAsync(project.Folder);
+
+            var original = state.SelectedChat!.Options;
+
+            bool saved = false;
+
+            dialogs.Selection = new(original with
+            {
+                Connection = "Other",
+                Model = "remote"
+            }, false, () => saved = true);
+
+            await connections.SettingsAsync();
+
+            connections.Stop();
+
+            Assert.True(saved);
+
+            Assert.Equal(original, state.SelectedChat.Options);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task ProjectLibraryKeepsChatsGroupedThroughRenamePinAndArchive()
     {
         var root = Directory.CreateTempSubdirectory();

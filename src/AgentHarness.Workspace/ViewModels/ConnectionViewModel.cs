@@ -59,6 +59,13 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
             return;
         }
 
+        if (manage && form.Value.Connection != chat.Options.Connection)
+        {
+            await SaveProfileAsync(form);
+
+            return;
+        }
+
         bool sameModel = form.Value.Model == chat.Options.Model && form.Value.Provider == chat.Options.Provider;
 
         var options = form.Value with
@@ -105,11 +112,18 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
             return;
         }
 
+        await SaveProfileAsync(form);
+    }
+
+    private async Task SaveProfileAsync(SettingsSelection form)
+    {
         try
         {
             form.Persist();
 
             ReadSettings();
+
+            state.Report("Saved connection · " + form.Value.Connection);
         }
         catch (Exception error)
         {
@@ -309,13 +323,6 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
     private static (string, string) Missing(ProviderChoice profile, string saved, string[] names)
     {
-        if (names.Length == 0 && profile.Provider == "ollama" && profile.IsLocal)
-        {
-            var download = ("Ollama has no chat models. Download a model to begin.", "Download model");
-
-            return download;
-        }
-
         if (saved.Length > 0)
         {
             var notice = ($"{saved} is unavailable on {profile.Name}. Choose a replacement.", "Choose another model");

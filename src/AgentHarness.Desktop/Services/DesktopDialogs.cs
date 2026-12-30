@@ -11,7 +11,7 @@ using Windows.Storage.Pickers;
 
 namespace AgentHarness.Desktop.Services;
 
-internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings settings) : IWorkspaceDialogs
+internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings settings, UpdatePanel updates) : IWorkspaceDialogs
 {
     public string Text(string key)
     {
@@ -165,7 +165,46 @@ internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings sett
     {
         var model = new SettingsViewModel(options, settings, manage);
 
-        var form = new SettingsView(model);
+        if (!manage)
+        {
+            var chat = await EditAsync(model, -1, 0);
+
+            return chat;
+        }
+
+        int page = 0;
+
+        while (true)
+        {
+            var dialog = Create("Settings", new StackPanel(), "");
+
+            var hub = new SettingsHub(model, updates, dialog);
+
+            hub.Show(page);
+
+            await dialog.ShowAsync();
+
+            if (hub.Index == null)
+            {
+                return null;
+            }
+
+            page = hub.Page;
+
+            var editor = new SettingsViewModel(options, settings, true);
+
+            var selection = await EditAsync(editor, hub.Index.Value, page);
+
+            if (selection != null)
+            {
+                return selection;
+            }
+        }
+    }
+
+    private async Task<SettingsSelection?> EditAsync(SettingsViewModel model, int index, int page)
+    {
+        var form = new SettingsView(model, index, page);
 
         var scroll = new ScrollViewer
         {
@@ -174,9 +213,18 @@ internal sealed class DesktopDialogs(MainWindow window, IConnectionSettings sett
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
 
-        var title = manage ? "Settings · Providers" : "Choose a model for this chat";
+        string title = "Choose a model for this chat";
 
-        var dialog = Create(title, scroll, DesktopText.Get("Save"));
+        string action = "Apply";
+
+        if (model.Manage)
+        {
+            title = index < 0 ? "Add connection" : "Edit connection";
+
+            action = index < 0 ? "Save connection" : "Save changes";
+        }
+
+        var dialog = Create(title, scroll, action);
 
         form.BindValidation(dialog);
 

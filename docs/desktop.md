@@ -7,9 +7,9 @@ The Windows desktop client uses WinUI 3 and the existing AgentHarness runtime. T
 Run `AgentHarness.Desktop.exe` after extracting the complete ZIP. Studio opens an empty chat and checks Ollama at `http://localhost:11434`. With no saved choice it selects the only available model or asks you to choose.
 
 - Choose a workspace from the left pane. Each conversation keeps its own workspace and model settings.
-- Open **Settings → Providers** to manage named connections. Select **+ Add provider**, choose a service, enter an API key or environment variable name, and select **Test connection**. Pick a model from the returned list and select **Save**.
+- Open **Settings → Connections → Add connection**. Pick a provider or OpenAI compatible, check the address and enter an API key or environment variable if needed. Use HTTPS for remote APIs. Select **Test connection**, choose an available model, then **Save connection**. Saved names identify profiles. Use **Edit connection** to change the server or credentials.
 - Open the model menu beside the message box. **Reasoning effort** applies to the next message. The menu shows supported levels for known models and Automatic for others. **Choose model** opens connection settings. **Make default for new chats** sets the choice for future chats. Confirm before sharing prior messages with another connection.
-- For an unreachable server, click **Open Settings**. Start Ollama if needed, check the address and test again. To install a model locally, enter a tag and confirm the download. Cancel and retry to resume. Sending the first message loads the model.
+- For an unreachable server, click **Open Settings**. Check the address and authentication, then test again. Studio lists models served by the API. Install or manage models separately on your server.
 - Change **Progress detail** during a reply. Compact shows the action and timer. Standard lets you expand earlier steps. Detailed opens the steps and any provider summaries as they arrive. Select the folded line above a finished reply to review it. The activity count includes model and tool events. The task plan counts successful operations separately.
 - Open **Run settings** for context and token budget. Older conversations keep their transcript and may need a new connection before sending.
 - Choose **Permissions → Project** to allow project edits and review each host command. The same menu can disable host commands or enable file review. **Full access** requires confirmation and allows host commands without per-command review. On Windows, install PowerShell 7 on PATH to enable `run_command`. Review the folder, shell and command, then choose **Run once** or **Deny**. Approved scripts and their child processes can change files outside the folder and access the network with your Windows permissions. Stop and timeouts attempt to end the attached process tree. Detached programs can keep running.
@@ -107,6 +107,16 @@ Run the following command with a loopback Ollama instance that has one installed
 ~~~powershell
 pwsh -File scripts/native-ui-smoke.ps1 -Exe <path-to-AgentHarness.Desktop.exe> -OllamaEndpoint http://127.0.0.1:11434
 ~~~
+
+## Installation and updates
+
+Download **AgentHarness-Setup.exe** from [GitHub Releases](https://github.com/dashwort/AgentHarness.Desktop/releases). This is a per-user Windows x64 install. The installer does not have a Windows publisher certificate. The portable ZIP remains available for manual deployment.
+
+Under **Settings → Updates**, Stable is the default. Dev follows successful pushes to main, including prereleases. Switching back waits for a newer approved build. The installed app checks on launch and every four hours. Turn off automatic downloads to review before downloading. **Later** hides the notification. Use the title bar arrow to reopen it. Finish running tasks before selecting **Update and restart**.
+
+CI builds and installs the installer on a disposable Windows runner. The main-only desktop-release environment supplies UPDATE_SIGNING_KEY (base64 PKCS#8 ECDSA P-256). The public key in scripts/update-public-key.txt is embedded in Studio. Signatures cover the channel, build number, version, notes and installer SHA-256. The client verifies the signature, requires a higher build number and checks the file again before launch. Keep release access restricted. Rotating the key requires a trusted transition build or manual reinstall.
+
+To release Stable, run **Promote Studio to Stable** on main with the numeric Dev build ID and user-facing notes. It verifies the Dev signature and hash and republishes the same installer with Stable metadata. No signing credentials are passed to PR builds.
 
 ## Release checks
 

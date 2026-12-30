@@ -11,28 +11,9 @@ internal sealed class TestConnectionSettings : IConnectionSettings
 
     public ConnectionProfile[] Presets => [Default];
 
-    internal int Downloads
-    {
-        get; private set;
-    }
-
-    internal TaskCompletionSource? Pending
-    {
-        get; init;
-    }
-
     public Task<string[]> DiscoverAsync(ConnectionProfile profile, string key, CancellationToken token)
     {
         var result = Task.FromResult<string[]>(["local"]);
-
-        return result;
-    }
-
-    public Task DownloadAsync(ConnectionProfile profile, string tag, IProgress<string> progress, CancellationToken token)
-    {
-        Downloads++;
-
-        var result = Pending?.Task ?? Task.CompletedTask;
 
         return result;
     }
