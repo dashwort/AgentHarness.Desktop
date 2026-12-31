@@ -12,6 +12,15 @@ public sealed record TurnEvidence(bool CanResumeWithoutReview, bool NoChecks, in
         return valid;
     }
 
+    private static string NormalizePath(string resource)
+    {
+        var parts = resource.Replace(Path.DirectorySeparatorChar, '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        string path = string.Join('/', parts.Where(part => part != "."));
+
+        return path;
+    }
+
     internal static TurnEvidence? From(State? state)
     {
         if (state == null)
@@ -19,18 +28,31 @@ public sealed record TurnEvidence(bool CanResumeWithoutReview, bool NoChecks, in
             return null;
         }
 
-        var written = new HashSet<string>(StringComparer.Ordinal);
+        bool windows = OperatingSystem.IsWindows();
 
-        var reread = new HashSet<string>(StringComparer.Ordinal);
+        var comparer = windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+        var written = new HashSet<string>(comparer);
+
+        var reread = new HashSet<string>(comparer);
 
         var sources = new List<string>();
 
         foreach (var item in state.Evidence)
         {
-            if (item.Resource is not string path || item.Result != ToolResultCode.Success)
+            if (item.Resource is not string resource || item.Result != ToolResultCode.Success)
             {
                 continue;
             }
+
+            bool read = item.Tool == BuiltinToolNames.ReadFile && item.Effect == ToolEffect.Inspect;
+
+            if (!read && item.Effect != ToolEffect.Write)
+            {
+                continue;
+            }
+
+            string path = NormalizePath(resource);
 
             if (item.Effect == ToolEffect.Write)
             {
@@ -38,16 +60,13 @@ public sealed record TurnEvidence(bool CanResumeWithoutReview, bool NoChecks, in
 
                 reread.Remove(path);
             }
-            else if (item.Tool == BuiltinToolNames.ReadFile && item.Effect == ToolEffect.Inspect)
+            else if (written.Contains(path))
             {
-                if (written.Contains(path))
-                {
-                    reread.Add(path);
-                }
-                else if (sources.Count < 6 && ValidSource(path) && !sources.Contains(path))
-                {
-                    sources.Add(path);
-                }
+                reread.Add(path);
+            }
+            else if (sources.Count < 6 && ValidSource(path) && !sources.Contains(path, comparer))
+            {
+                sources.Add(path);
             }
         }
 

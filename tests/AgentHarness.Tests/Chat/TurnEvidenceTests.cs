@@ -45,7 +45,7 @@ public sealed class TurnEvidenceTests : IDisposable
     public async Task ReadbacksExplainUnverifiedWithoutPromotingTheOutcome()
     {
         var reply = await ReopenAsync(Reason.Completed,
-            [Action(1, "edit_file", "a", ToolEffect.Write), Action(2, "write_file", "b", ToolEffect.Write),
+            [Action(1, "edit_file", "./a", ToolEffect.Write), Action(2, "write_file", "b", ToolEffect.Write),
              Action(3, "read_file", "a"), Action(4, "read_file", "b")]);
 
         Assert.Equal("Unverified", reply.Status);

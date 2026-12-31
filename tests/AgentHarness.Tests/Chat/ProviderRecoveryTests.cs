@@ -1,4 +1,7 @@
 using AgentHarness.Chat.Models;
+using AgentHarness.Domain;
+using AgentHarness.StudioAdapters.Attachments;
+using AgentHarness.StudioAdapters.Persistence;
 using AgentHarness.Workspace.Services;
 using AgentHarness.Workspace.ViewModels;
 using AgentHarness.Workspace.WorkspaceState;
@@ -8,6 +11,105 @@ namespace AgentHarness.Tests.Chat;
 
 public sealed class ProviderRecoveryTests : IProviderDirectory
 {
+    [Theory]
+    [InlineData("Retry")]
+    [InlineData("Edit")]
+    public async Task ValidatedBranchesAcceptQueuedMessagesWithoutAnotherProbe(string action)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+
+        try
+        {
+            await CheckBranchAsync(folder, action);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    private async Task CheckBranchAsync(DirectoryInfo folder, string action)
+    {
+        var projects = new ProjectStore(folder.CreateSubdirectory("private").FullName);
+
+        var project = projects.Add(folder.CreateSubdirectory("work").FullName);
+
+        var store = new PausedChatStore();
+
+        store.Continue.SetResult();
+
+        var runtime = new RecordedChatRuntime(Reason.Cancelled) { Pause = new() };
+
+        var state = new WorkspaceViewModel(project.Folder, new ChatLibrary(store), this) { Projects = [project] };
+
+        var chat = ChatConversation.Create("Test", project.Folder, "example") with
+        {
+            Options = new ChatModelOptions { Model = "example", Connection = "local" },
+            Messages = [new(ChatRole.User, "first"), new(ChatRole.Assistant, "answer")]
+        };
+
+        state.Library.Put(chat);
+
+        state.Selected = chat.Id;
+
+        var drafts = new DraftViewModel(state, null!, null!);
+
+        var connections = new ConnectionViewModel(state, null!, this);
+
+        var navigation = new NavigationViewModel(state, projects, null!, drafts, connections);
+
+        var runs = new RunViewModel(state, drafts, _ => false, projects, runtime);
+
+        var messages = new MessageViewModel(state, null!, drafts, navigation, runs, connections, new ChatAttachmentReader());
+
+        await ExerciseBranchAsync(action, state, messages);
+    }
+
+    private async Task ExerciseBranchAsync(string action, WorkspaceViewModel state, MessageViewModel messages)
+    {
+        _discovery = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        state.ConversationChanged += () =>
+        {
+            if (state.IsRunning)
+            {
+                started.TrySetResult();
+            }
+
+            if (!state.IsRunning && state.PausedQueues.Count > 0)
+            {
+                finished.TrySetResult();
+            }
+        };
+
+        messages.MessageAction(action, action == "Retry" ? 1 : 0);
+
+        if (action == "Edit")
+        {
+            await messages.SendOrStopAsync();
+        }
+
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _discovery.SetResult(["example"]);
+
+        state.Composer = "next";
+
+        await messages.SendOrStopAsync();
+
+        messages.Interrupt();
+
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("next", Assert.Single(state.Queue).Message.Text);
+
+        Assert.Equal(0, _requests);
+    }
+
     private bool _online;
 
     private TaskCompletionSource<string[]>? _discovery;

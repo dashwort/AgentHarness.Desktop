@@ -155,7 +155,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         await state.Library.SaveAsync(branch.Id);
 
-        navigation.SwitchTo(branch.Id);
+        navigation.SwitchTo(branch.Id, checkConnection: false);
 
         var result = state.Library.Get(branch.Id);
 
@@ -291,9 +291,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         await state.Library.SaveAsync(branch.Id);
 
-        drafts.StoreDraft();
-
-        navigation.SwitchTo(branch.Id);
+        navigation.SwitchTo(branch.Id, checkConnection: false);
 
         var prior = state.Library.Get(branch.Id);
 
