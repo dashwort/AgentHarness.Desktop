@@ -16,6 +16,7 @@ internal sealed class WorkspaceComposition
 {
     private readonly UpdatePanel _updates;
     private readonly DispatcherQueueTimer _timer;
+    private readonly DispatcherQueueTimer _retry;
 
     internal WorkspaceComposition(MainWindow window)
     {
@@ -47,6 +48,8 @@ internal sealed class WorkspaceComposition
 
         Connections.ReadSettings();
 
+        State.ProviderCheckRequested += CheckProvider;
+
         Navigation = new(State, projects, dialogs, Drafts, Connections);
 
         Projects = new(State, projects, dialogs, runtime);
@@ -61,13 +64,19 @@ internal sealed class WorkspaceComposition
 
         Transcript = new(window, State, Drafts, Messages);
 
-        new WorkspaceView(window, State, Drafts, Connections, Navigation, Transcript, runs).Bind();
+        new WorkspaceView(window, State, Drafts, Connections, Navigation, Transcript, Messages).Bind();
 
         _timer = window.DispatcherQueue.CreateTimer();
 
         _timer.Interval = TimeSpan.FromMilliseconds(60);
 
         _timer.Tick += (_, _) => runs.Drain();
+
+        _retry = window.DispatcherQueue.CreateTimer();
+
+        _retry.Interval = TimeSpan.FromSeconds(10);
+
+        _retry.Tick += (_, _) => window.Run(Connections.RetryIfOfflineAsync);
     }
 
     internal ProjectActions Actions
@@ -120,6 +129,11 @@ internal sealed class WorkspaceComposition
         get;
     }
 
+    private void CheckProvider()
+    {
+        _ = Connections.CheckSelectionAsync();
+    }
+
     private bool PrepareForUpdate()
     {
         bool ready = Drafts.PrepareForUpdate();
@@ -135,6 +149,8 @@ internal sealed class WorkspaceComposition
 
         _timer.Start();
 
+        _retry.Start();
+
         _updates.Start();
     }
 
@@ -142,7 +158,11 @@ internal sealed class WorkspaceComposition
     {
         _timer.Stop();
 
+        _retry.Stop();
+
         _updates.Stop();
+
+        State.ProviderCheckRequested -= CheckProvider;
 
         Connections.Stop();
 

@@ -5,15 +5,34 @@ namespace AgentHarness.Workspace.ViewModels;
 
 internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDialogs dialogs, IProviderDirectory providers)
 {
-    private CancellationTokenSource? _probe;
+    private readonly ConnectionIssues _issues = new();
+
+    private readonly ProviderProbe _probe = new();
 
     private string? _settingsError;
 
-    private readonly Dictionary<string, (string Message, string Action)> _issues = [];
+    private bool _configuring;
+
+    internal Task RetryIfOfflineAsync()
+    {
+        if (_configuring || _probe.Active || state.IsRunning)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (state.Selected == null || !_issues.Retryable(state.Selected))
+        {
+            return Task.CompletedTask;
+        }
+
+        var retry = CheckSelectionAsync();
+
+        return retry;
+    }
 
     internal void Stop()
     {
-        _probe?.Cancel();
+        _probe.Cancel();
     }
 
     internal ChatModelOptions Defaults()
@@ -32,7 +51,16 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
             return;
         }
 
-        await SettingsForChatAsync(state.Selected, manage);
+        _configuring = true;
+
+        try
+        {
+            await SettingsForChatAsync(state.Selected, manage);
+        }
+        finally
+        {
+            _configuring = false;
+        }
     }
 
     private async Task SettingsForChatAsync(string id, bool manage)
@@ -44,7 +72,7 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
         var chat = state.Library.Get(id);
 
-        _probe?.Cancel();
+        _probe.Cancel();
 
         ReadSettings();
 
@@ -96,7 +124,7 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
         _settingsError = null;
 
-        _probe?.Cancel();
+        _probe.Cancel();
 
         await ChooseAsync(chat, options);
     }
@@ -194,64 +222,41 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
     internal void ShowConnection(ChatConversation chat)
     {
-        var message = _settingsError;
-
-        string action = "Open Settings";
-
-        if (message == null && _issues.TryGetValue(chat.Id, out var issue))
-        {
-            message = issue.Message;
-
-            action = issue.Action;
-        }
-
-        state.ShowConnection(message, action);
+        _issues.Show(state, chat.Id, _settingsError);
     }
 
-    internal async Task CheckSelectionAsync()
+    internal Task CheckSelectionAsync()
     {
-        _probe?.Cancel();
-
-        if (state.Selected == null)
+        if (state.SelectedChat is not { } chat)
         {
-            return;
+            _probe.Cancel();
+
+            return Task.CompletedTask;
         }
 
         if (_settingsError != null)
         {
-            ShowConnection(state.Library.Get(state.Selected));
+            _probe.Cancel();
 
-            return;
+            ShowConnection(chat);
+
+            return Task.CompletedTask;
         }
 
-        using var probe = new CancellationTokenSource();
+        var check = _probe.StartAsync(chat, DiscoverAsync, ShowError);
 
-        _probe = probe;
+        return check;
+    }
 
-        var chat = state.Library.Get(state.Selected);
+    private void ShowError(ChatConversation chat, Exception error)
+    {
+        var action = ConnectionIssues.ActionFor(error);
 
-        try
+        _issues.Set(chat.Id, providers.Describe(error, chat.Options.Provider), action);
+
+        if (state.Selected == chat.Id)
         {
-            await DiscoverAsync(chat, probe.Token);
-        }
-        catch (Exception error)
-        {
-            if (!probe.IsCancellationRequested)
-            {
-                _issues[chat.Id] = (providers.Describe(error, chat.Options.Provider), "Open Settings");
-
-                if (state.Selected == chat.Id)
-                {
-                    ShowConnection(state.Library.Get(chat.Id));
-                }
-            }
-        }
-        finally
-        {
-            if (_probe == probe)
-            {
-                _probe = null;
-            }
+            ShowConnection(chat);
         }
     }
 
@@ -261,14 +266,14 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
         if (profile == null || profile.Endpoint != chat.Options.Endpoint || profile.Provider != chat.Options.Provider)
         {
-            _issues[chat.Id] = ("Choose a connection to continue this conversation.", "Open Settings");
+            _issues.Set(chat.Id, "Choose a connection to continue this conversation.", ProviderAction.Settings);
 
             ShowConnection(chat);
 
             return;
         }
 
-        _issues[chat.Id] = ("Checking " + profile.Name + "…", "Open Settings");
+        _issues.Set(chat.Id, "Checking " + profile.Name + "…", ProviderAction.Retry);
 
         ShowConnection(chat);
 
@@ -299,7 +304,7 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
 
         if (model == null || missingChoice)
         {
-            _issues[chat.Id] = Missing(profile, wanted, models);
+            _issues.Missing(chat.Id, profile, wanted, models);
 
             ShowConnection(chat);
 
@@ -321,46 +326,40 @@ internal sealed class ConnectionViewModel(WorkspaceViewModel state, IWorkspaceDi
         });
     }
 
-    private static (string, string) Missing(ProviderChoice profile, string saved, string[] names)
+    internal async Task<ChatConversation?> ReadyChatAsync(string id)
     {
-        if (saved.Length > 0)
+        if (state.Selected != id)
         {
-            var notice = ($"{saved} is unavailable on {profile.Name}. Choose a replacement.", "Choose another model");
-
-            return notice;
+            return null;
         }
 
-        if (names.Length == 0)
+        if (_settingsError == null && _issues.Retryable(id))
         {
-            var notice = ("No chat models found. Check access in Settings.", "Open Settings");
+            await (_probe.Pending(id) ?? CheckSelectionAsync());
 
-            return notice;
+            if (state.Selected != id || _issues.ContainsKey(id))
+            {
+                return null;
+            }
         }
 
-        var choose = ("Choose a model from " + profile.Name + " to begin.", "Choose model");
-
-        return choose;
-    }
-
-    internal async Task<bool> CanSendAsync(ChatConversation chat)
-    {
-        if (_settingsError != null || _issues.ContainsKey(chat.Id))
+        if (_settingsError != null || _issues.ContainsKey(id))
         {
-            await SettingsAsync(state.ConnectionAction == "Open Settings");
+            await SettingsAsync(state.ConnectionAction == ProviderAction.Settings);
 
-            return false;
+            return null;
         }
 
-        var profile = providers.Match(chat.Options);
+        var chat = state.Library.Get(id);
 
-        if (profile == null || string.IsNullOrWhiteSpace(chat.Options.Model))
+        if (providers.Match(chat.Options) == null || string.IsNullOrWhiteSpace(chat.Options.Model))
         {
             await SettingsAsync();
 
-            return false;
+            return null;
         }
 
-        return true;
+        return chat;
     }
 
     internal async Task UpdateReasoningAsync(string? effort, ProgressDetail progress)

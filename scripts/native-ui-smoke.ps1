@@ -202,6 +202,10 @@ try {
         Invoke-Control 'Full access'
         Invoke-Control 'Enable trusted access'
         Start-Sleep -Milliseconds 350
+        Invoke-Control 'Tools'
+        $null = Wait-Control 'Run command'
+        Invoke-Control 'Tools'
+        Start-Sleep -Milliseconds 350
         Invoke-Control 'Permissions'
         Invoke-Control 'Project'
         Write-Output 'PASS Project mode and command picker'
@@ -286,10 +290,12 @@ try {
         $saved.providers[0].PSObject.Properties.Remove('keyEndpoint')
         $saved | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $path -Encoding utf8
         Invoke-Control 'New chat'
-        $null = Wait-Control 'Open Settings'
+        $null = Wait-Control 'Retry'
         Start-Sleep -Milliseconds 450
         Set-Control 'Message' 'Retain this unsent draft'
-        Invoke-Control 'Open Settings'
+        Invoke-Control 'Retry'
+        Start-Sleep -Milliseconds 400
+        Invoke-Control 'Settings'
         Invoke-Control 'Edit connection'
         $null = Wait-Control 'Test connection'
         Invoke-Control 'Cancel'

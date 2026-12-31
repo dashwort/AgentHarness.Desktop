@@ -22,6 +22,24 @@ public static class ChatProgress
         return text;
     }
 
+    internal static bool NeedsRetryReview(ChatMessage message)
+    {
+        bool review = message.RequiresWorkspaceReview || message.PendingOperationId != null;
+
+        return review;
+    }
+
+    internal static bool NeedsResumeReview(ChatMessage message)
+    {
+        bool inspected = message.Evidence?.CanResumeWithoutReview == true;
+
+        bool confirmed = inspected && message.SessionRevision != null && message.CanResume;
+
+        bool review = NeedsRetryReview(message) || !confirmed;
+
+        return review;
+    }
+
     internal static bool CanResume(ChatConversation chat, int index)
     {
         bool latest = index > 0 && index == chat.Messages.Length - 1;
@@ -80,6 +98,11 @@ public static class ChatProgress
             "RepeatedAction" => "Stopped repeated action",
             _ => message.Status.Split('·')[0].Trim()
         };
+
+        if (message.Status == "Unverified" && message.Evidence?.NoChecks == true)
+        {
+            outcome = "Unverified · no independent check configured";
+        }
 
         int count = message.Activities.Count(IsActivityEvent);
 
@@ -150,6 +173,18 @@ public static class ChatProgress
         if (!string.IsNullOrWhiteSpace(message.CommandOutput))
         {
             details = (details + "\n\n" + message.CommandOutput).Trim();
+        }
+
+        if (message.Status == "Unverified" && message.Evidence is { NoChecks: true } evidence)
+        {
+            string read = evidence.Readbacks switch
+            {
+                0 => "",
+                1 => " Studio reread 1 file after saving it.",
+                _ => $" Studio reread {evidence.Readbacks} files after saving them."
+            };
+
+            details = $"Run completed.{read} No independent check was configured.\n" + details;
         }
 
         return details;

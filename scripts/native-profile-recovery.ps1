@@ -90,8 +90,9 @@ try {
     Write-Output 'PASS task timeline, compact step counter and blocker'
     $null = Wait-Control 'Model and reasoning settings'
     Invoke-Control 'Settings'
+    Invoke-Control 'Settings file'
     $null = Wait-Control 'Open settings file'
-    Invoke-Control 'Cancel'
+    Invoke-Control 'Done'
     Start-Sleep -Milliseconds 500
     Invoke-Control 'Model and reasoning settings'
     $null = Wait-Control 'Choose model'
@@ -137,8 +138,9 @@ try {
     Invoke-Control 'Cancel'
     Start-Sleep -Milliseconds 500
     Invoke-Control 'Settings'
+    Invoke-Control 'Settings file'
     $null = Wait-Control 'Open settings file'
-    Invoke-Control 'Cancel'
+    Invoke-Control 'Done'
     Start-Sleep -Milliseconds 500
     Invoke-Control 'New project'
     $null = Wait-Control 'Back up and reset'

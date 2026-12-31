@@ -50,15 +50,25 @@ internal sealed class WorkspaceViewModel(string folder, ChatLibrary library, IPr
 
     internal event Action<string>? ComposerChanged;
 
-    internal string ConnectionAction { get; private set; } = "Open Settings";
+    internal ProviderAction ConnectionAction
+    {
+        get; private set;
+    }
 
-    internal event Action<string?, string>? ConnectionChanged;
+    internal event Action<string?, ProviderAction>? ConnectionChanged;
 
-    internal void ShowConnection(string? message, string action)
+    internal void ShowConnection(string? message, ProviderAction action)
     {
         ConnectionAction = action;
 
         ConnectionChanged?.Invoke(message, action);
+    }
+
+    internal event Action? ProviderCheckRequested;
+
+    internal void RequestProviderCheck()
+    {
+        ProviderCheckRequested?.Invoke();
     }
 
     internal event Action? ConversationChanged;

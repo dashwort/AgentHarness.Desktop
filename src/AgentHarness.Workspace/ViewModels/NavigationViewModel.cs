@@ -211,7 +211,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
         await NewInAsync(project.Folder);
     }
 
-    internal void SwitchTo(string id)
+    internal void SwitchTo(string id, bool checkConnection = true)
     {
         drafts.StoreDraft();
 
@@ -229,7 +229,7 @@ internal sealed class NavigationViewModel(WorkspaceViewModel state, IProjectStor
 
         state.Refresh();
 
-        if (!state.Runs.ContainsKey(id))
+        if (checkConnection && !state.Runs.ContainsKey(id))
         {
             _ = connections.CheckSelectionAsync();
         }

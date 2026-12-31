@@ -10,7 +10,7 @@ using AgentHarness.Workspace.ViewModels;
 namespace AgentHarness.Desktop.Views;
 
 internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state, DraftViewModel drafts,
-    ConnectionViewModel connections, NavigationViewModel navigation, TranscriptView transcript, RunViewModel runs)
+    ConnectionViewModel connections, NavigationViewModel navigation, TranscriptView transcript, MessageViewModel messages)
 {
     private readonly TaskPlanView _plan = new(window);
 
@@ -44,11 +44,17 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
         window.UndoDelete.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ShowConnection(string? message, string action)
+    private void ShowConnection(string? message, ProviderAction action)
     {
         window.ConnectionText.Text = message ?? "";
 
-        window.ConnectionAction.Content = action;
+        window.ConnectionAction.Content = action switch
+        {
+            ProviderAction.Retry => "Retry",
+            ProviderAction.ChooseModel => "Choose model",
+            ProviderAction.ReplaceModel => "Choose another model",
+            _ => "Open Settings"
+        };
 
         window.ConnectionNotice.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -174,7 +180,7 @@ internal sealed class WorkspaceView(MainWindow window, WorkspaceViewModel state,
         }
         else
         {
-            panel.Children.Add(Ui.Button("Resume queue", () => window.Run(() => runs.SendNextAsync(id))));
+            panel.Children.Add(Ui.Button("Resume queue", () => window.Run(() => messages.ResumeQueueAsync(id))));
         }
 
         foreach (var item in items)

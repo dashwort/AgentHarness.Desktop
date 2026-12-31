@@ -80,6 +80,12 @@ public record ChatMessage(ChatRole Role, string Text, string[]? Files = null)
         get; init;
     }
 
+    /// <summary>Gets the evidence summary saved with a finished reply.</summary>
+    public TurnEvidence? Evidence
+    {
+        get; init;
+    }
+
     /// <summary>Gets the recorded execution activity.</summary>
     public ChatActivity[] Activities { get; init; } = [];
 

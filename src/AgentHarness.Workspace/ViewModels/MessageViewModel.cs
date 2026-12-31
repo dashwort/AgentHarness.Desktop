@@ -38,6 +38,14 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
         await SubmitAsync(state.Selected);
     }
 
+    internal async Task ResumeQueueAsync(string id)
+    {
+        if (await connections.ReadyChatAsync(id) != null)
+        {
+            await runs.SendNextAsync(id);
+        }
+    }
+
     internal void Interrupt()
     {
         if (state.Selected != null && state.Runs.TryGetValue(state.Selected, out var running))
@@ -73,6 +81,13 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
         }
     }
 
+    private bool DraftChanged(string id, string text, string[] files)
+    {
+        bool changed = state.Selected != id || state.Composer.Trim() != text || !drafts.Draft(id).Files.SequenceEqual(files);
+
+        return changed;
+    }
+
     private async Task SendAsync(string id, string text, string[] files, int? editing)
     {
         var active = state.Runs.GetValueOrDefault(id);
@@ -83,7 +98,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         string attachment = snapshot ?? await attachments.ReadAsync(files);
 
-        if (state.Selected != id || state.Composer.Trim() != text || !drafts.Draft(id).Files.SequenceEqual(files))
+        if (DraftChanged(id, text, files))
         {
             return;
         }
@@ -95,9 +110,9 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
             return;
         }
 
-        var source = state.Library.Get(id);
+        var source = await connections.ReadyChatAsync(id);
 
-        if (!await connections.CanSendAsync(source))
+        if (source == null || DraftChanged(id, text, files))
         {
             return;
         }
@@ -140,7 +155,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         await state.Library.SaveAsync(branch.Id);
 
-        navigation.SwitchTo(branch.Id);
+        navigation.SwitchTo(branch.Id, checkConnection: false);
 
         var result = state.Library.Get(branch.Id);
 
@@ -193,11 +208,11 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
                     break;
                 case "Retry" when index > 0:
-                    await RetryAsync(chat, index);
+                    await RetryAsync(chat.Id, index);
 
                     break;
                 case "Resume" when index > 0:
-                    await ResumeAsync(chat, index);
+                    await ResumeAsync(chat.Id, index);
 
                     break;
             }
@@ -240,9 +255,11 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
         navigation.SwitchTo(branch.Id);
     }
 
-    private async Task RetryAsync(ChatConversation chat, int index)
+    private async Task RetryAsync(string id, int index)
     {
-        if (!await connections.CanSendAsync(chat))
+        var chat = await connections.ReadyChatAsync(id);
+
+        if (chat == null)
         {
             return;
         }
@@ -256,7 +273,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         var reply = chat.Messages[index];
 
-        if (reply.RequiresWorkspaceReview || reply.PendingOperationId != null)
+        if (ChatProgress.NeedsRetryReview(reply))
         {
             if (!await ConfirmReviewAsync(chat, reply))
             {
@@ -274,9 +291,7 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
 
         await state.Library.SaveAsync(branch.Id);
 
-        drafts.StoreDraft();
-
-        navigation.SwitchTo(branch.Id);
+        navigation.SwitchTo(branch.Id, checkConnection: false);
 
         var prior = state.Library.Get(branch.Id);
 
@@ -288,16 +303,18 @@ internal sealed class MessageViewModel(WorkspaceViewModel state, IWorkspaceDialo
         await runs.BeginAsync(prior, updated, user);
     }
 
-    private async Task ResumeAsync(ChatConversation chat, int index)
+    private async Task ResumeAsync(string id, int index)
     {
-        if (!ChatProgress.CanResume(chat, index) || !await connections.CanSendAsync(chat))
+        var chat = await connections.ReadyChatAsync(id);
+
+        if (chat == null || !ChatProgress.CanResume(chat, index))
         {
             return;
         }
 
         var response = chat.Messages[index];
 
-        if (!await ConfirmReviewAsync(chat, response))
+        if (ChatProgress.NeedsResumeReview(response) && !await ConfirmReviewAsync(chat, response))
         {
             return;
         }
