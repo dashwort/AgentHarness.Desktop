@@ -49,6 +49,8 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
         }
     }
 
+    internal bool ModelFailed => _result?.Stop == Reason.ModelError;
+
     internal bool IsStopping
     {
         get; private set;
@@ -173,6 +175,7 @@ internal sealed class ChatExecution : IExecutionObserver, IDisposable
             ReportedInput = State.ReportedInput,
             ReportedOutput = State.ReportedOutput,
             Activities = [.. State.Activities],
+            Evidence = TurnEvidence.From(_result),
             Plan = State.Plan,
             SessionId = _sessionId,
             SessionRevision = _sessionRevision,

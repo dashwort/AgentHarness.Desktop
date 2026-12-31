@@ -70,6 +70,52 @@ public sealed class StudioRaceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReviewIsBlockedAcrossChatsUntilIdle()
+    {
+        var projects = new ProjectStore(Path.Combine(_root.FullName, "settings"));
+
+        var project = projects.Add(_root.CreateSubdirectory("project").FullName);
+
+        var store = new PausedChatStore();
+
+        store.Continue.SetResult();
+
+        var runtime = new RecordedChatRuntime(Reason.Completed) { Pause = new() };
+
+        var (state, messages) = CreateWorkspace(projects, project, store, runtime);
+
+        var permissions = new ProjectViewModel(state, projects, null!, runtime);
+
+        string? notice = null;
+
+        state.StatusChanged += text => notice = text;
+
+        await messages.SendOrStopAsync();
+
+        var original = state.Selected;
+
+        var other = ChatConversation.Create("Other", project.Folder, "example");
+
+        state.Library.Put(other);
+
+        state.Selected = other.Id;
+
+        permissions.SetReviewFiles(true);
+
+        Assert.False(Assert.Single(projects.Load()).ReviewFiles);
+
+        Assert.Contains("running", notice);
+
+        state.Selected = original;
+
+        await FinishQueueAsync(state, messages, runtime, true);
+
+        permissions.SetReviewFiles(true);
+
+        Assert.True(Assert.Single(projects.Load()).ReviewFiles);
+    }
+
+    [Fact]
     public void StaleReviewChangeCannotReplaceLowerAccess()
     {
         var store = new ProjectStore(Path.Combine(_root.FullName, "settings"));
@@ -420,6 +466,34 @@ public sealed class StudioRaceTests : IDisposable
         }
 
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task ModelFailureRequestsAConnectionCheckWithoutReplayingThePrompt()
+    {
+        var projects = new ProjectStore(Path.Combine(_root.FullName, "settings"));
+
+        var project = projects.Add(_root.CreateSubdirectory("project").FullName);
+
+        var store = new PausedChatStore();
+
+        store.Continue.SetResult();
+
+        var runtime = new RecordedChatRuntime(Reason.ModelError);
+
+        var (state, messages) = CreateWorkspace(projects, project, store, runtime);
+
+        int checks = 0;
+
+        state.ProviderCheckRequested += () => checks++;
+
+        await SendAndFinishAsync(state, messages);
+
+        Assert.Equal(1, checks);
+
+        Assert.Equal("first", state.Composer);
+
+        Assert.Equal(2, store.Saved!.Messages.Length);
     }
 
     private static async Task SendAndFinishAsync(WorkspaceViewModel state, MessageViewModel messages)

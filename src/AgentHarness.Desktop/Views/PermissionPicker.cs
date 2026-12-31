@@ -1,4 +1,5 @@
 using AgentHarness.Domain;
+using AgentHarness.Workspace.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 
 namespace AgentHarness.Desktop.Views;
@@ -47,6 +48,16 @@ internal sealed class PermissionPicker(MainWindow window, WorkspaceComposition w
             menu.Items.Add(commands);
 
             AddReviewToggle(menu, project.ReviewFiles);
+        }
+
+        if (!workspace.Projects.CanChange)
+        {
+            foreach (var item in menu.Items)
+            {
+                item.IsEnabled = false;
+            }
+
+            menu.Items.Insert(0, new MenuFlyoutItem { Text = ProjectViewModel.Busy, IsEnabled = false });
         }
 
         menu.ShowAt(window.PermissionButton);

@@ -6,11 +6,27 @@ namespace AgentHarness.Workspace.ViewModels;
 
 internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore projects, IWorkspaceDialogs dialogs, IChatRuntime runtime)
 {
+    internal const string Busy = "Permissions are locked while a chat is running.";
+
+    internal bool CanChange => state.Runs.Count == 0;
+
+    private bool Blocked()
+    {
+        if (CanChange)
+        {
+            return false;
+        }
+
+        state.Report(Busy);
+
+        return true;
+    }
+
     internal async Task<ToolPickerViewModel?> OpenToolPickerAsync()
     {
         var project = state.CurrentProject;
 
-        if (project == null || state.Runs.Count > 0)
+        if (project == null || Blocked())
         {
             return null;
         }
@@ -22,7 +38,7 @@ internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore p
             ReviewFiles = project.ReviewFiles
         });
 
-        if (project != state.CurrentProject || state.Runs.Count > 0)
+        if (project != state.CurrentProject || Blocked())
         {
             return null;
         }
@@ -37,7 +53,7 @@ internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore p
     {
         var project = state.CurrentProject;
 
-        if (project == null || state.Runs.Count > 0)
+        if (project == null || Blocked())
         {
             return;
         }
@@ -49,7 +65,7 @@ internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore p
             return;
         }
 
-        if (project != state.CurrentProject || state.Runs.Count > 0)
+        if (project != state.CurrentProject || Blocked())
         {
             return;
         }
@@ -72,7 +88,7 @@ internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore p
     {
         var project = state.CurrentProject;
 
-        if (project == null || state.Runs.Count > 0)
+        if (project == null || Blocked())
         {
             return;
         }
@@ -103,7 +119,7 @@ internal sealed class ProjectViewModel(WorkspaceViewModel state, IProjectStore p
     {
         var project = state.CurrentProject;
 
-        if (project == null || state.Runs.Count > 0 || !WorkspaceProject.SameFolder(project.Folder, original.Folder))
+        if (project == null || Blocked() || !WorkspaceProject.SameFolder(project.Folder, original.Folder))
         {
             throw new InvalidOperationException("Reopen the tool picker for the active project.");
         }

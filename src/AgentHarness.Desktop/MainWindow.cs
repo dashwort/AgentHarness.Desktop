@@ -1,4 +1,5 @@
 using AgentHarness.Desktop.Views;
+using AgentHarness.Workspace.ViewModels;
 using AgentHarness.Workspace.WorkspaceState;
 using AgentHarness.Desktop.Controls;
 using AgentHarness.Desktop.Services;
@@ -218,7 +219,14 @@ public sealed partial class MainWindow : Window
 
     private void Connection_Click(object sender, RoutedEventArgs e)
     {
-        Run(() => _workspace!.Connections.SettingsAsync(ConnectionAction.Content as string == "Open Settings"));
+        if (_workspace!.State.ConnectionAction == ProviderAction.Retry)
+        {
+            Run(_workspace.Connections.RetryIfOfflineAsync);
+
+            return;
+        }
+
+        Run(() => _workspace.Connections.SettingsAsync(_workspace.State.ConnectionAction == ProviderAction.Settings));
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)

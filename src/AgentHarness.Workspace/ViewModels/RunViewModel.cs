@@ -279,6 +279,8 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
 
         state.Runs.Remove(id);
 
+        bool checkProvider = run.ModelFailed && !run.IsStopping;
+
         run.Dispose();
 
         _finishing.Remove(id);
@@ -287,6 +289,11 @@ internal sealed class RunViewModel(WorkspaceViewModel state, DraftViewModel draf
 
         if (state.Selected == id)
         {
+            if (checkProvider)
+            {
+                state.RequestProviderCheck();
+            }
+
             state.Refresh();
         }
     }

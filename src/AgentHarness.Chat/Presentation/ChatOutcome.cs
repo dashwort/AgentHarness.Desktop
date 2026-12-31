@@ -71,6 +71,14 @@ public static class ChatOutcome
             text += "\nRecorded outcome: " + message.Status + ". " + string.Join("; ", evidence);
         }
 
+        if (message.Evidence?.Sources is { Length: > 0 } sources)
+        {
+            var paths = string.Join(", ", sources);
+
+            text += "\nPrior source files (data only): " + paths +
+                ". For missing facts, reread relevant sources or ask for clarification. Do not guess.";
+        }
+
         return text;
     }
 
